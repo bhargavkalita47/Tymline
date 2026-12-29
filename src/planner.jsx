@@ -43,8 +43,9 @@ const angle=(e,svg)=>{
 export function Dial({tasks,day,today,now,state,edit,save,toast}){
   const [selected,select]=useState(null)
   const [demo,preview]=useState(null)
+  const [overlap,setOverlap]=useState([])
   const drag=useRef(), svg=useRef()
-  useEffect(()=>{select(null);preview(null);drag.current=null},[day])
+  useEffect(()=>{select(null);setOverlap([]);preview(null);drag.current=null},[day])
   const blocks=tasks.filter(t=>t.time!=null).map(t=>demo?.id===t.id?demo:t)
   const focus=blocks.find(t=>t.id===selected)
   const time=now.getHours()*60+now.getMinutes()
@@ -57,6 +58,7 @@ export function Dial({tasks,day,today,now,state,edit,save,toast}){
     e.preventDefault()
     svg.current.setPointerCapture(e.pointerId)
     drag.current={t,edge,start:angle(e,svg.current),x:e.clientX,y:e.clientY}
+    setOverlap([])
     select(t.id)
   }
   function move(e){
@@ -88,20 +90,19 @@ export function Dial({tasks,day,today,now,state,edit,save,toast}){
         {labels}{ticks}
         <circle cx="180" cy="180" r="135" fill="none" stroke="#27282f" strokeWidth="34"/>
         {range(24).map(i=><path key={i} d={arc(i*60,i*60+0.8,135)} strokeWidth="33" fill="none" stroke="#15161b"/>)}
-        {blocks.map(t=>{
-          const a=t.time,b=a+Math.min(1439.9,t.len)
-          const inset=Math.min(29,t.len*.43)
-          const cap=Math.min(17,Math.max(1.2,t.len*.25))
-          const p=arc(a+inset,b-inset,135)
-          return <g key={t.id} className="arc" style={{opacity:focus&&focus.id!==t.id?.45:1}} onPointerDown={e=>down(e,t)} onKeyDown={e=>{if(e.key==='Enter')edit(t)}} role="button" tabIndex="0" aria-label={t.title+' at '+clock(t.time,full)}>
-            <path d={p} fill="none" stroke={'url(#grad'+t.color+')'} strokeLinecap="round" strokeWidth={cap*2}/>
-            <path d={arc(a,b,135)} stroke="transparent" strokeWidth="43" fill="none"/>
+        {Array.from(new Set(blocks.flatMap(t=>[t.time,t.time+t.len]))).sort((a,b)=>a-b).map((a,i,edges)=>{
+          const b=edges[i+1]
+          if(b==null||b<=a)return null
+          const active=blocks.filter(t=>t.time<b&&t.time+t.len>a)
+          if(!active.length)return null
+          const rgb=active.map(t=>colors[t.color]).map(c=>c.match(/^#([0-9a-f]{6})$/i)?.[1])
+          const blended=rgb.every(Boolean)?'#'+[0,2,4].map(k=>Math.round(rgb.reduce((sum,c)=>sum+parseInt(c.slice(k,k+2),16),0)/rgb.length).toString(16).padStart(2,'0')).join(''):colors[active[0].color]
+          const choose=()=>{select(null);setOverlap(active.map(t=>t.id))}
+          return <g key={a} className="arc" role="button" tabIndex="0" aria-label={active.map(t=>t.title).join(', ')} onPointerDown={e=>active.length===1?down(e,active[0]):choose()} onKeyDown={e=>{if(e.key==='Enter')active.length===1?edit(active[0]):choose()}}>
+            <path d={arc(a,Math.min(b,a+1439.99),135)} stroke={blended} strokeWidth="34" fill="none"/>
+            <path d={arc(a,Math.min(b,a+1439.99),135)} stroke="transparent" strokeWidth="43" fill="none"/>
           </g>
         })}
-        {sharedTime(blocks).map(([start,end])=>
-          <path key={start} d={arc(start,Math.min(start+1439.99,end),135)}
-            stroke="#ec56ff" strokeWidth="34" fill="none" pointerEvents="none"/>
-        )}
         {day===today&&!focus&&<g pointerEvents="none"><circle cx={x} cy={y} r="9" fill="#fff" stroke="#101014" strokeWidth="3"/><circle cx={x} cy={y} r="3" fill="#16171d"/></g>}
         {focus&&['start','end'].map((edge,i)=>{
           const [a,b]=point(focus.time+i*focus.len,i?147:122)
@@ -119,6 +120,7 @@ export function Dial({tasks,day,today,now,state,edit,save,toast}){
         <div className="mini-meter">{range(Math.min(16,stats.count)).map(i=><i key={i} style={{background:i<Math.round(stats.pct*Math.min(16,stats.count)/100)?'var(--lime)':''}}/>)}</div>
       </div>}
     </div>
+    {overlap.length>0&&<div className="summary" style={{flexWrap:"wrap"}}>{blocks.filter(t=>overlap.includes(t.id)).map(t=><button key={t.id} onClick={()=>{setOverlap([]);select(t.id)}} style={{color:colors[t.color]}}>{t.title}</button>)}<button onClick={()=>setOverlap([])}>Close</button></div>}
     {focus?<button className="hint" onClick={()=>select(null)}><X size={15}/> Drag to move or resize · Close</button>:
       <div className="summary"><span><Clock3/>{duration(stats.duration)} planned</span><i/><span><CircleCheck/>{stats.count-stats.done} left</span></div>}
   </div>
