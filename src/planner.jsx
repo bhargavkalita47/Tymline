@@ -1,6 +1,6 @@
 import {useState,useRef,useEffect} from 'react'
 import {BookOpen, Footprints, Droplets, Moon, Dumbbell, PenTool, Utensils, Crosshair, Star, Coffee, BriefcaseBusiness, Laptop, Car, CircleCheck, Heart, Music, Check, Plus, Circle, RotateCcw, Undo2, ListFilter, Repeat2, AlarmClock, Clock3, ChevronLeft, ChevronRight, ChevronDown, NotebookPen, CalendarDays, X, Move, Maximize2, ArrowUpRight, Sun, Sunrise, Sunset} from 'lucide-react'
-import {date,shift,month,range,pad,monday,pretty,clock,weekdays,plan,total,duration,colors,change} from './model.mjs'
+import {date,shift,month,range,pad,monday,pretty,clock,weekdays,plan,total,duration,colors,change,markDate} from './model.mjs'
 
 export const icons={walk:Footprints,focus:Crosshair,eat:Utensils,pen:PenTool,gym:Dumbbell,moon:Moon,book:BookOpen,water:Droplets,work:BriefcaseBusiness,coffee:Coffee,study:Laptop,heart:Heart,music:Music,car:Car,star:Star,task:CircleCheck}
 export function TaskIcon({task:t,size=21}){
@@ -96,11 +96,11 @@ export function Dial({tasks,day,today,now,state,edit,save,toast}){
           const Icon=t.done?Check:icons[t.icon]
           const [ix,iy]=point(t.time+t.len/2,135)
           const a=t.time,b=a+Math.min(1439.9,t.len)
-          const inset=Math.min(19,t.len*.14)
-          const cap=Math.min(17,t.len*.155)
+          const inset=Math.min(19,t.len*.28)
+          const cap=Math.min(17,Math.max(4,t.len*.275))
           const p=arc(a+inset,b-inset,135)
           return <g key={t.id} className="arc" style={{opacity:focus&&focus.id!==t.id?.45:1}} onPointerDown={e=>down(e,t)} onKeyDown={e=>{if(e.key==='Enter')edit(t)}} role="button" tabIndex="0" aria-label={t.title+' at '+clock(t.time,full)}>
-            <path d={p} fill="none" stroke={'url(#grad'+t.color+')'} strokeLinecap="round" strokeWidth={Math.min(34,cap*2+14)}/>
+            <path d={p} fill="none" stroke={'url(#grad'+t.color+')'} strokeLinecap="round" strokeWidth={cap*2}/>
             <path d={arc(a,b,135)} stroke="transparent" strokeWidth="43" fill="none"/>
             {t.len>=54&&<Icon x={ix-9.5} y={iy-9.5} width="19" height="19" stroke="#101117" strokeWidth={2.3} pointerEvents="none"/>}
           </g>
@@ -198,7 +198,7 @@ export function Timeline(props){
     {!!items.length&&<button className="add-line" onClick={()=>add(true)}><Plus size={18}/>Add anytime task</button>}
   </section>
 }
-export function Calendar({state,day,today,setDay,goto,note,children}){
+export function Calendar({state,save,day,today,setDay,goto,note,children}){
   const start=monday(day.slice(0,8)+'01')
   return <div className="columns calendar">
     <section className="calendar-box">
@@ -212,11 +212,12 @@ export function Calendar({state,day,today,setDay,goto,note,children}){
         {range(42).map(i=>{
           const d=shift(start,i),planned=plan(state,d),journal=state.notes.some(n=>n.day===d)
           return <button key={d} className={(day.slice(0,7)!==d.slice(0,7)?'muted ':'')+(d===today?'current':'')} aria-pressed={day===d} aria-label={pretty(d)} onClick={()=>setDay(d)}>
-            {date(d).getDate()}<span className="dots">{planned.length>0&&(planned.every(t=>t.done)?<Check size={12}/>:Array.from(new Set(planned.map(t=>t.color))).slice(0,3).map(c=><i key={c} style={{background:colors[c]}}/>))}
+            {state.marked?.[d]&&<Star className="date-star" fill="currentColor" size={10}/>}{date(d).getDate()}<span className="dots">{planned.length>0&&(planned.every(t=>t.done)?<Check size={12}/>:Array.from(new Set(planned.map(t=>t.color))).slice(0,3).map(c=><i key={c} style={{background:colors[c]}}/>))}
             {journal&&<i className="entry"/>}</span></button>
         })}
       </div>
       <div className="section-title day-chosen"><button onClick={()=>goto('day')}>{pretty(day,{weekday:'short',day:'numeric',month:'short'})} <ArrowUpRight size={16}/></button>
+      <button className="mark-date" onClick={()=>save(markDate(state,day))} aria-pressed={!!state.marked?.[day]} aria-label={state.marked?.[day]?'Unmark day':'Mark day'}><Star fill={state.marked?.[day]?'currentColor':'none'} size={17}/>{state.marked?.[day]?'Marked':'Mark'}</button>
       <button onClick={note}><NotebookPen size={17}/> Journal</button></div>
     </section>{children}
   </div>

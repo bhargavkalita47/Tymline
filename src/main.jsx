@@ -117,7 +117,7 @@ function App(){
                 <div>
                   <div className="row"><h1>{title}</h1>
                   {day!==today&&<button className="back-today" onClick={()=>setDay(today)}>Today</button>}</div>
-                  <DateInput day={day} setDay={setDay}>{pretty(day,{weekday:'long',month:'long',day:'numeric'})}<ChevronDown size={14}/></DateInput>
+                  <DateInput day={day} setDay={setDay}>{pretty(day,{weekday:'long',month:'short',day:'numeric',...(day.slice(0,4)!==today.slice(0,4)?{year:'numeric'}:{})})}<ChevronDown size={14}/></DateInput>
                 </div>{tools}
               </div>
               {tab==='day'&&<Week {...context}/>}

@@ -43,6 +43,7 @@ export function start(day) {
   })), log:{}, skip:{}, sleep:{}, notes:[], timer:null, prefs:{full:false,plus:false}}
 }
 export function occurs(state,t,day) {
+  if ((t.archived && t.archived<=day) || t.breaks?.some(([a,b])=>day>=a&&day<b))return false
   if (t.from>day || (t.until && day>=t.until) || state.skip[day]?.includes(t.id)) return false
   return t.days.length ? t.days.includes(date(day).getDay()) : t.from===day
 }
@@ -78,9 +79,18 @@ export function change(state,day,original,next,scope='one') {
   }
   if (next) {
     const id=uid()
-    const {done,value,until,starter,...data}=next
+    const {done,value,until,starter,archived,breaks,...data}=next
     const task={...data,id}
-    if(scope==='series'&&original?.until)task.until=original.until
+    if (scope==='series'&&original){
+      if (original.until) task.until=original.until
+      if (original.archived) task.archived=original.archived
+      if (original.breaks) task.breaks=original.breaks
+      // Keep individual overrides when an earlier date splits a recurring series.
+      skip={...skip}
+      for(const [d,ids] of Object.entries(skip)){
+        if(d>=day && ids.includes(original.id))skip[d]=[...ids,id]
+      }
+    }
     tasks=[...tasks,task]
     if (original) {
       log={...log}
@@ -114,3 +124,33 @@ export const streak = (state,day)=>{
 export const blank = (kind='text',text='')=>({id:uid(),kind,text,checked:false})
 export const hasText = n=>!!(n.title.trim()||n.blocks.some(b=>b.text.trim()))
 export const emptyNote = day=>({id:uid(),day,title:'',blocks:[blank()],updated:Date.now()})
+
+// Choose a free interval near the start of the workday for the initial form value.
+export function openSlot(tasks,len=30){
+  const ordered=tasks.filter(t=>t.time!=null).sort((a,b)=>a.time-b.time)
+  for(const anchor of [540,360,0]){
+    let start=anchor
+    for(const t of ordered){
+      if(start+len<=t.time)break
+      start=Math.max(start,t.time+t.len)
+    }
+    if(start+len<=1440)return start
+  }
+  return null
+}
+
+export function archive(state,t,today){
+  const last=state.log[today]?.[t.id]?shift(today,1):today
+  const restoring=!!t.archived
+  const since=restoring?null:last
+  const breaks=restoring&&today>t.archived?[...(t.breaks||[]),[t.archived,today]]:t.breaks
+  const tasks=state.tasks.map(task=>task.id===t.id?{...task,archived:since,breaks}:task)
+  return {...state,tasks,timer:state.timer?.id===t.id?null:state.timer}
+}
+
+export function markDate(state,day){
+  const marked={...state.marked}
+  if(marked[day])delete marked[day]
+  else marked[day]=true
+  return {...state,marked}
+}

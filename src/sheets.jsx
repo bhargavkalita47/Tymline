@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {Check,Plus,Trash2,ChevronRight,Minus,X,Clock3,Pause,Play,RotateCcw,Timer,Archive,CalendarDays,Flame,Star,Moon,ShieldCheck,Sparkles,Info} from 'lucide-react'
 import {icons,TaskIcon} from './planner.jsx'
-import {weekdays,repeatDays,colors,clock,hhmm,minutes,plan,total,change,record,remaining,pretty,date,range,shift,pad,duration,streak} from './model.mjs'
+import {weekdays,repeatDays,colors,clock,hhmm,minutes,plan,total,change,record,remaining,pretty,date,range,shift,pad,duration,streak,openSlot,archive} from './model.mjs'
 
 export function Sheet({children,close,title}){
   const ref=useRef()
@@ -22,10 +22,10 @@ export function Switch({on,toggle,children}){
   return <button type="button" className="setting" role="switch" aria-checked={!!on} onClick={()=>toggle(!on)}><span>{children}</span><i/></button>
 }
 export function Form({task,day,any,state,save,setDay,toast,close}){
-  const [t,set]=useState(task||{title:'',time:any?null:540,len:30,unit:'check',goal:1,color:0,icon:'task',days:[],notes:''})
+  const [t,set]=useState(task||{title:'',time:any?null:openSlot(plan(state,day)),len:30,unit:'check',goal:1,color:0,icon:'task',days:[],notes:''})
   const [from,choose]=useState(day),[scope,apply]=useState(task?.days.length?'one':'new')
   const [error,report]=useState(''),[del,ask]=useState(false)
-  const [time,remember]=useState(t.time??540)
+  const [time,remember]=useState(t.time??openSlot(plan(state,day))??540)
   const patch=p=>{set({...t,...p});report('')}
   const recurring=task?.days.length>0
   const occurrence=recurring&&scope==='one'
@@ -40,7 +40,11 @@ export function Form({task,day,any,state,save,setDay,toast,close}){
     }
     const next=remove?null:{...t,title:t.title.trim(),from,days,len:Number(t.len)||30,goal:t.unit==='check'?1:Number(t.goal)}
     save(change(state,day,task,next,scope))
-    if(next)setDay(from)
+    if(next) {
+      let target=from
+      while(days.length&&!days.includes(date(target).getDay()))target=shift(target,1)
+      setDay(target)
+    }
     close()
     toast(remove?'Removed from plan':task?'Changes saved':'Added to plan')
   }
@@ -93,13 +97,20 @@ export function Details({task:t,now,day,today,state,save,close,edit,mark}){
     <div className="actions"><button onClick={()=>edit(t)}>Edit task</button><button className="primary" onClick={()=>{mark(t,!t.done);close()}}>{t.done?'Mark undone':'Mark done'}</button></div>
   </div>
 }
-export function Settings({state,save,close,day,toast}){
+export function Settings({state,save,close,day,today,toast}){
   const [ask,setAsk]=useState(false)
   const pref=p=>save({...state,prefs:{...state.prefs,...p}})
   return <div className="settings">
     <Switch on={state.prefs.full} toggle={full=>pref({full})}>24-hour time</Switch>
     <Switch on={state.prefs.plus} toggle={plus=>pref({plus})}>Preview monthly ad-free plan</Switch>
     <p>Test mode only. The free layout includes a sample ad in Insights. No purchases or live ads.</p>
+    <details className="manage"><summary>Manage recurring habits</summary>
+      {state.tasks.filter(t=>t.days.length&&!t.until).length===0&&<p>Create a repeating task to add a habit.</p>}
+      {state.tasks.filter(t=>t.days.length&&!t.until).map(t=><div className="setting" key={t.id}>
+        <span>{t.title}</span><button onClick={()=>save(archive(state,t,today))}>{t.archived?'Restore':'Archive'}</button>
+      </div>)}
+      <p>Archiving pauses the routine from today and keeps past check-ins.</p>
+    </details>
     <h3>Using the planner</h3><p>Swipe a task right to complete it or left to undo. Tap a task to edit it or log progress. Drag a dial block to reschedule it for the day, or pull its white handles to resize it.</p>
     <p>Choose Calendar to view a different month. Tap the month name to jump to any date.</p>
     {state.tasks.some(t=>t.starter)&&<>{ask?<div className="confirm"><span>Remove the starter routine, including completed items?</span><button onClick={()=>setAsk(false)}>Cancel</button><button className="danger" onClick={()=>{

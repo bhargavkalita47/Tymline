@@ -304,3 +304,26 @@ dialog::backdrop{background:#04050aad;backdrop-filter:blur(7px)}
 @media(prefers-reduced-motion:reduce){
  *,*:before,*:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 }
+.manage summary{font-size:15px;cursor:pointer;padding:8px 0}
+.manage .setting{font-size:14px;overflow-wrap:anywhere}
+.manage .setting button{color:var(--lime);flex-shrink:0;min-height:40px}
+.grid-month button{position:relative}
+.date-star{position:absolute;top:3px;right:4px;color:#ffd769}
+[aria-pressed=true] .date-star{color:#171b12}
+.day-chosen .mark-date{color:#ffd769}
+.day-chosen{gap:4px}
+.day-chosen button{min-height:40px}
+@media(max-width:420px){
+ .day-chosen button{font-size:12px;gap:4px}
+ .day-chosen svg{width:14px}
+ .date-star{top:1px;right:1px}
+ .heading .date-pick{font-size:13px}
+}
+@media(max-width:370px){
+ .heading .date-pick{font-size:12px;gap:3px}
+ .heading .tools{gap:5px}
+ .heading .streak{padding:0 9px}
+ .day-chosen button{font-size:11px}
+ .day-chosen button:first-child svg{display:none}
+ .grid-month button{font-size:14px}
+}
