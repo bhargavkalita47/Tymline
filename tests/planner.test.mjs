@@ -98,3 +98,13 @@ test('date markers are independent from task completion',()=>{
   assert.equal(total(plan(one,future)).done,0)
   assert.deepEqual(markDate(one,future).marked,{})
 })
+
+import {sharedTime} from '../src/model.mjs'
+test('only the shared minutes change colour, including nested and identical tasks',()=>{
+  const a={time:60,len:60},b={time:90,len:60}
+  assert.deepEqual(sharedTime([a,b]),[[90,120]])
+  assert.deepEqual(sharedTime([a,a]),[[60,120]])
+  assert.deepEqual(sharedTime([a,b,{time:95,len:5}]),[[90,120]])
+  assert.deepEqual(sharedTime([a,{time:120,len:30},{time:null,len:90}]),[])
+  assert.deepEqual(sharedTime([a,{time:61,len:5},{time:90,len:10}]),[[61,66],[90,100]])
+})

@@ -1,6 +1,6 @@
 import {useState,useRef,useEffect} from 'react'
 import {BookOpen, Footprints, Droplets, Moon, Dumbbell, PenTool, Utensils, Crosshair, Star, Coffee, BriefcaseBusiness, Laptop, Car, CircleCheck, Heart, Music, Check, Plus, Circle, RotateCcw, Undo2, ListFilter, Repeat2, AlarmClock, Clock3, ChevronLeft, ChevronRight, ChevronDown, NotebookPen, CalendarDays, X, Move, Maximize2, ArrowUpRight, Sun, Sunrise, Sunset} from 'lucide-react'
-import {date,shift,month,range,pad,monday,pretty,clock,weekdays,plan,total,duration,colors,change,markDate} from './model.mjs'
+import {date,shift,month,range,pad,monday,pretty,clock,weekdays,plan,total,duration,colors,change,markDate,sharedTime} from './model.mjs'
 
 export const icons={walk:Footprints,focus:Crosshair,eat:Utensils,pen:PenTool,gym:Dumbbell,moon:Moon,book:BookOpen,water:Droplets,work:BriefcaseBusiness,coffee:Coffee,study:Laptop,heart:Heart,music:Music,car:Car,star:Star,task:CircleCheck}
 export function TaskIcon({task:t,size=21}){
@@ -76,10 +76,6 @@ export function Dial({tasks,day,today,now,state,edit,save,toast}){
     preview(null)
     if(!d?.pending || (d.pending.time===d.t.time && d.pending.len===d.t.len))return
     const t=d.pending
-    if(tasks.some(b=>b.id!==t.id&&b.time!=null&&b.time<t.time+t.len&&b.time+b.len>t.time)){
-      toast('That overlaps another block')
-      return
-    }
     save(change(state,day,d.t,{...t,from:day,days:[]}))
     select(null)
     toast('Time updated for this day')
@@ -93,18 +89,19 @@ export function Dial({tasks,day,today,now,state,edit,save,toast}){
         <circle cx="180" cy="180" r="135" fill="none" stroke="#27282f" strokeWidth="34"/>
         {range(24).map(i=><path key={i} d={arc(i*60,i*60+0.8,135)} strokeWidth="33" fill="none" stroke="#15161b"/>)}
         {blocks.map(t=>{
-          const Icon=t.done?Check:icons[t.icon]
-          const [ix,iy]=point(t.time+t.len/2,135)
           const a=t.time,b=a+Math.min(1439.9,t.len)
-          const inset=Math.min(19,t.len*.28)
-          const cap=Math.min(17,Math.max(4,t.len*.275))
+          const inset=Math.min(29,t.len*.43)
+          const cap=Math.min(17,Math.max(1.2,t.len*.25))
           const p=arc(a+inset,b-inset,135)
           return <g key={t.id} className="arc" style={{opacity:focus&&focus.id!==t.id?.45:1}} onPointerDown={e=>down(e,t)} onKeyDown={e=>{if(e.key==='Enter')edit(t)}} role="button" tabIndex="0" aria-label={t.title+' at '+clock(t.time,full)}>
             <path d={p} fill="none" stroke={'url(#grad'+t.color+')'} strokeLinecap="round" strokeWidth={cap*2}/>
             <path d={arc(a,b,135)} stroke="transparent" strokeWidth="43" fill="none"/>
-            {t.len>=54&&<Icon x={ix-9.5} y={iy-9.5} width="19" height="19" stroke="#101117" strokeWidth={2.3} pointerEvents="none"/>}
           </g>
         })}
+        {sharedTime(blocks).map(([start,end])=>
+          <path key={start} d={arc(start,Math.min(start+1439.99,end),135)}
+            stroke="#ec56ff" strokeWidth="34" fill="none" pointerEvents="none"/>
+        )}
         {day===today&&!focus&&<g pointerEvents="none"><circle cx={x} cy={y} r="9" fill="#fff" stroke="#101014" strokeWidth="3"/><circle cx={x} cy={y} r="3" fill="#16171d"/></g>}
         {focus&&['start','end'].map((edge,i)=>{
           const [a,b]=point(focus.time+i*focus.len,i?147:122)

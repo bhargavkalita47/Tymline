@@ -154,3 +154,22 @@ export function markDate(state,day){
   else marked[day]=true
   return {...state,marked}
 }
+
+// Half-open intervals keep adjacent tasks from appearing as overlaps.
+export function sharedTime(tasks){
+  const events=new Map()
+  for(const {time,len} of tasks){
+    if(time==null)continue
+    events.set(time,(events.get(time)||0)+1)
+    events.set(time+len,(events.get(time+len)||0)-1)
+  }
+  let active=0,start
+  const parts=[]
+  for(const [at,delta] of [...events].sort(([a],[b])=>a-b)){
+    const next=active+delta
+    if(active<2&&next>=2)start=at
+    if(active>=2&&next<2)parts.push([start,at])
+    active=next
+  }
+  return parts
+}

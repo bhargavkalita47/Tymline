@@ -42,10 +42,13 @@ jobs:
             mkdir -p "$HOME/.android"
             printf '%s' "$TEST_STORE" | base64 -d > "$HOME/.android/tymline-test.jks"
           fi
+          if [ -z "$TEST_STORE" ]; then
+            sed -i 's/package="app.tymline.planner"/package="app.tymline.planner.ci"/;s/android:label="Tymline"/android:label="Tymline CI"/' android/AndroidManifest.xml
+          fi
           npm run android
       - uses: actions/upload-artifact@v4
         with:
           name: Tymline-test-apk
-          path: out/Tymline-v0.3.apk
+          path: out/Tymline-v0.3.1.apk
           if-no-files-found: error
           retention-days: 14

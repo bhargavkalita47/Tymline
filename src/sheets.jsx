@@ -57,7 +57,7 @@ export function Form({task,day,any,state,save,setDay,toast,close}){
     {t.time!==null&&<><div className="field-row">
       <label>Start<input type="time" required value={Number.isFinite(t.time)?hhmm(t.time):''} onChange={e=>{const n=minutes(e.target.value);remember(n);patch({time:n})}}/></label>
       <label>Duration (min)<input type="number" inputMode="numeric" min="5" max="1440" required value={t.len} onChange={e=>patch({len:e.target.value})}/></label>
-    </div>{overlap&&<p className="warn">Overlaps {overlap.title}. Both will appear in the timeline.</p>}</>}
+    </div>{overlap&&<p className="warn">Overlaps {overlap.title}. Shared time appears in magenta.</p>}</>}
     {!occurrence&&<><label>Repeat<select aria-label="Repeat" value={!days.length?'once':days.length===7?'daily':days.length===5&&days.every(n=>n>=1&&n<=5)?'weekdays':'custom'}
       onChange={e=>patch({days:({once:[],daily:repeatDays,weekdays:[1,2,3,4,5],custom:[date(from||day).getDay()]})[e.target.value]})}>
       <option value="once">Only once</option><option value="daily">Every day</option><option value="weekdays">Weekdays</option><option value="custom">Custom days</option>
@@ -118,7 +118,7 @@ export function Settings({state,save,close,day,today,toast}){
       save({...state,tasks,timer:tasks.some(t=>t.id===state.timer?.id)?state.timer:null})
       close();toast('Starter routine removed')
     }}>Remove</button></div>:<button className="setting" onClick={()=>setAsk(true)}>Remove starter routine<ChevronRight size={18}/></button>}</>}
-    <h3>Tymline 0.3</h3><p>Plans and journal entries stay on this device. Browser and Android data are separate. Clearing app data removes your entries.</p>
+    <h3>Tymline 0.3.1</h3><p>Plans and journal entries stay on this device. Browser and Android data are separate. Clearing app data removes your entries.</p>
   </div>
 }
 
