@@ -1,3 +1,4 @@
+import {point,sector,adjust,deltaAngle} from './dial.mjs'
 import {useState,useRef,useEffect,useLayoutEffect} from 'react'
 import {Moon,Star,CircleCheck,Check,Plus,Undo2,Clock3,ChevronLeft,ChevronRight,ChevronDown,NotebookPen,CalendarDays,X,ArrowUpRight,Sun,Sunrise,Sunset} from 'lucide-react'
 import {date,shift,month,range,pad,monday,pretty,clock,weekdays,plan,total,duration,colors,change,markDate,overlaps} from './model.mjs'
@@ -27,7 +28,6 @@ export function Week({day,today,setDay}){
   </div>
 }
 
-const point=(m,r)=>[180+Math.sin(m*Math.PI/720)*r,180-Math.cos(m*Math.PI/720)*r]
 const arc=(a,b,r)=>'M'+point(a,r).join(' ')+' A '+r+' '+r+' 0 '+(b-a>720?1:0)+' 1 '+point(b,r).join(' ')
 const ticks=range(144).map(i=>{
   const [x,y]=point(i*10,110)
@@ -43,7 +43,7 @@ const angle=(e,svg)=>{
   return (Math.atan2(e.clientX-r.x-r.width/2,r.y+r.height/2-e.clientY)*720/Math.PI+1440)%1440
 }
 
-export function Dial({tasks,day,today,now,state,edit,save,toast}){
+export function Dial({tasks,day,today,now,state,edit,save}){
   const [selected,select]=useState(null)
   const [demo,preview]=useState(null)
   const drag=useRef(), svg=useRef()
@@ -55,50 +55,55 @@ export function Dial({tasks,day,today,now,state,edit,save,toast}){
   const stats=total(tasks)
   const full=state.prefs.full
   const dialTime=clock(time,full).split(' ')
+  function commit(t,next){
+    if(t.time===next.time&&t.len===next.len)return
+    if(t.days.length){
+      const updated=change(state,day,t,{...next,from:day,days:[]})
+      save(updated)
+      select(updated.tasks.at(-1).id)
+    }else{
+      save(s=>({...s,tasks:s.tasks.map(item=>item.id===t.id?{...item,time:next.time,len:next.len}:item)}))
+    }
+  }
   function down(e,t,edge){
-    if(e.button!==0)return
+    if(e.button!==0||drag.current)return
     e.preventDefault()
     svg.current.setPointerCapture(e.pointerId)
-    drag.current={t,edge,start:angle(e,svg.current),x:e.clientX,y:e.clientY}
+    drag.current={t,edge,id:e.pointerId,last:angle(e,svg.current),delta:0,x:e.clientX,y:e.clientY}
     select(t.id)
   }
   function move(e){
     const d=drag.current
-    if(!d||Math.hypot(d.x-e.clientX,d.y-e.clientY)<6)return
-    let delta=5*Math.round((((angle(e,svg.current)-d.start+2160)%1440)-720)/5)
-    const {t,edge}=d
-    const end=t.time+t.len
-    const a=edge==='end'?t.time:Math.max(0,Math.min(edge==='start'?end-5:1440-t.len,t.time+delta))
-    const b=edge==='start'?end:edge==='end'?Math.max(a+5,Math.min(1440,end+delta)):a+t.len
-    d.pending={...t,time:a,len:b-a}
+    if(!d||d.id!==e.pointerId)return
+    if(!d.pending&&Math.hypot(d.x-e.clientX,d.y-e.clientY)<3)return
+    const next=angle(e,svg.current)
+    d.delta+=deltaAngle(d.last,next)
+    d.last=next
+    d.pending=adjust(d.t,d.edge,d.delta)
     preview(d.pending)
   }
-  function up(){
+  function finish(e){
     const d=drag.current
+    if(!d||d.id!==e.pointerId)return
     drag.current=null
     preview(null)
-    if(!d?.pending || (d.pending.time===d.t.time && d.pending.len===d.t.len))return
-    const t=d.pending
-    save(change(state,day,d.t,{...t,from:day,days:[]}))
-    select(null)
-    toast('Time updated for this day')
+    if(e.type==='pointerup'&&d.pending)commit(d.t,d.pending)
   }
   const DayIcon=time<360||time>=1140?Moon:time<600?Sunrise:time>990?Sunset:Sun
   return <div className="dial-area">
     <div className="dial">
-      <svg viewBox="0 0 360 360" ref={svg} onPointerMove={move} onPointerUp={up} onPointerCancel={()=>{drag.current=null;preview(null)}} aria-label="24 hour schedule">
+      <svg viewBox="0 0 360 360" ref={svg} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish} aria-label="24 hour schedule">
         <defs>{colors.map((color,i)=><linearGradient key={i} id={'grad'+i} gradientUnits="userSpaceOnUse" x1="0" y1="340" x2="300" y2="40"><stop stopColor={color} stopOpacity=".78"/><stop offset="80%" stopColor={color}/></linearGradient>)}</defs>
         {labels}{ticks}
         <circle cx="180" cy="180" r="135" fill="none" stroke="#27282f" strokeWidth="34"/>
         {range(24).map(i=><path key={i} d={arc(i*60,i*60+0.8,135)} strokeWidth="33" fill="none" stroke="#15161b"/>)}
+        {/* Expanded targets go behind every exact segment so neighbours remain selectable. */}
+        {blocks.map(t=><path key={'hit'+t.id} className="arc" aria-hidden="true"
+          d={arc(t.time,t.time+Math.min(t.len,1439.9),135)} stroke="transparent"
+          strokeWidth="56" strokeLinecap="round" fill="none" onPointerDown={e=>down(e,t)}/>)}
         {blocks.map(t=>{
-          const a=t.time,b=a+Math.min(1439.9,t.len)
-          const inset=Math.min(29,t.len*.43)
-          const cap=Math.min(17,Math.max(1.2,t.len*.25))
-          const p=arc(a+inset,b-inset,135)
           return <g key={t.id} className="arc" style={{opacity:focus&&focus.id!==t.id?.45:1}} onPointerDown={e=>down(e,t)} onKeyDown={e=>{if(e.key==='Enter')edit(t)}} role="button" tabIndex="0" aria-label={t.title+' at '+clock(t.time,full)}>
-            <path d={p} fill="none" stroke={'url(#grad'+t.color+')'} strokeLinecap="round" strokeWidth={cap*2}/>
-            <path d={arc(a,b,135)} stroke="transparent" strokeWidth="43" fill="none"/>
+            <path d={sector(t.time,t.len)} fill={'url(#grad'+t.color+')'}/>
           </g>
         })}
         {overlaps(blocks).map(({start,end,color})=>
@@ -110,9 +115,13 @@ export function Dial({tasks,day,today,now,state,edit,save,toast}){
           <line x1={x} y1={y} x2={x2} y2={y2} stroke="white" strokeWidth="3" strokeLinecap="round"/>
         </g>}
         {focus&&['start','end'].map((edge,i)=>{
-          const [a,b]=point(focus.time+i*focus.len,i?147:122)
-          return <g key={edge} className="arc" onPointerDown={e=>down(e,focus,edge)}>
-            <circle cx={a} cy={b} r="17" fill="transparent"/><circle cx={a} cy={b} r="7" fill="#fff" stroke="#101014" strokeWidth="2.5"/>
+          const boundary=focus.time+i*focus.len
+          const spread=Math.max(0,52-Math.min(focus.len,1440-focus.len)/2)
+          const offset=spread*(i?1:-1)*(focus.len>720?-1:1)
+          const [a,b]=point(boundary+offset,135)
+          return <g key={edge} className="arc" aria-label={i?'Resize end':'Resize start'} onPointerDown={e=>down(e,focus,edge)}>
+            {!!offset&&<path d={arc(Math.min(boundary,boundary+offset),Math.max(boundary,boundary+offset),135)} stroke="#fff" strokeWidth="2" fill="none"/>}
+            <circle cx={a} cy={b} r="29" fill="transparent"/><circle cx={a} cy={b} r="9" fill="#fff" stroke="#101014" strokeWidth="2.5"/>
           </g>
         })}
       </svg>
@@ -125,7 +134,13 @@ export function Dial({tasks,day,today,now,state,edit,save,toast}){
         <div className="mini-meter">{range(Math.min(16,stats.count)).map(i=><i key={i} style={{background:i<Math.round(stats.pct*Math.min(16,stats.count)/100)?'var(--lime)':''}}/>)}</div>
       </div>}
     </div>
-    {focus?<button className="hint" onClick={()=>select(null)}><X size={15}/> Close</button>:
+    {focus?<div className="duration-control" style={{'--color':colors[focus.color]}}>
+      <label htmlFor="duration">Duration</label>
+      <input id="duration" type="range" min="5" max={1440-focus.time} step="1" value={focus.len}
+        aria-valuetext={duration(focus.len)} onChange={e=>commit(focus,{...focus,len:e.target.valueAsNumber})}/>
+      <output htmlFor="duration">{duration(focus.len)}</output>
+      <button aria-label="Close" onClick={()=>select(null)}><X size={18}/></button>
+    </div>:
       <div className="summary"><span><Clock3/>{duration(stats.duration)} planned</span><i/><span><CircleCheck/>{stats.count-stats.done} left</span></div>}
   </div>
 }
