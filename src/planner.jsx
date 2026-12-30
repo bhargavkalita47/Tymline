@@ -132,12 +132,16 @@ export function Dial({tasks,day,today,now,state,edit,save}){
         <strong>{focus.title}</strong><small>{duration(focus.len)} · Edit</small>
       </button>:<div className="hub">
         {day===today?<><DayIcon size={23} className="day-icon"/><div className="clock">{dialTime[0]}<small>{dialTime[1]}</small></div></>:<><CalendarDays size={22} className="day-icon"/><div className="clock other">{pretty(day,{month:'short',day:'numeric'})}</div></>}
-        <span className="count">{stats.done} of {stats.count} done</span>
-        <div className="mini-meter">{range(Math.min(16,stats.count)).map(i=><i key={i} style={{background:i<Math.round(stats.pct*Math.min(16,stats.count)/100)?'var(--lime)':''}}/>)}</div>
+        {stats.count>0?<><span className="count">{stats.done} of {stats.count} done</span>
+        <div className="mini-meter">{range(Math.min(16,stats.count)).map(i=><i key={i} style={{background:i<Math.round(stats.pct*Math.min(16,stats.count)/100)?'var(--lime)':''}}/>)}</div></>:tasks.length>0?<span className="count">{tasks.length} {tasks.length===1?'event':'events'}</span>:null}
       </div>}
     </div>
     {focus?<button className="hint" onClick={()=>select(null)} aria-label="Close"><X size={15}/> Close</button>:
-      <div className="summary"><span><Clock3/>{duration(stats.duration)} planned</span><i/><span><CircleCheck/>{stats.count-stats.done} left</span></div>}
+      tasks.length>0&&<div className="summary">
+        {stats.duration>0&&<span><Clock3/>{duration(stats.duration)} planned</span>}
+        {stats.duration>0&&stats.count>0&&<i/>}
+        {stats.count>0&&<span><CircleCheck/>{stats.count===stats.done?'All done':(stats.count-stats.done)+' left'}</span>}
+      </div>}
   </div>
 }
 

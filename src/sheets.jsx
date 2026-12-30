@@ -117,9 +117,9 @@ export function Insights({day,today,state,open,setDay}){
     <span><i style={{height:(scale?nums[i]*100/Math.max(...sl,540):nums[i])+'%',background:scale?'#AD9AFF':'#61E2C4'}}/></span>
     <small>{weekdays[date(d).getDay()]}</small></button>)}</div>
   return <div className="insights">
-    <GlassCard surface="frosted" className="metric"><h3>Last 7 days</h3><h2>{done} of {planned} tasks done</h2>{chart(stats.map(s=>s.count?s.pct:null))}</GlassCard>
+    <GlassCard surface="frosted" className="metric"><h3>Last 7 days</h3><h2>{planned?done+' of '+planned+(planned===1?' task':' tasks')+' done':'No tasks planned'}</h2>{chart(stats.map(s=>s.count?s.pct:null))}</GlassCard>
     <GlassCard surface="frosted" className="metric"><div className="section-title"><h3>Sleep</h3><button onClick={()=>open('sleep')}><Moon size={16}/> {state.sleep[day]?'Edit sleep':'Log sleep'}</button></div>
-      <h2>{avg} <small>average · {nights} {nights===1?'night':'nights'}</small></h2>{chart(sl.map(m=>m||null),true)}</GlassCard>
+      <h2>{nights?<>{avg} <small>{nights===1?'1 night':'average · '+nights+' nights'}</small></>:'No sleep logged'}</h2>{chart(sl.map(m=>m||null),true)}</GlassCard>
     <GlassCard surface="frosted" className="metric awards"><div className="section-title"><h3>Journal</h3><span><Flame size={18}/> {streak} day streak</span></div>
       <h2>{points} points</h2></GlassCard>
     {!state.prefs.plus&&<aside className="sample" data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/><span>Ad preview</span><button onClick={()=>open('settings')}>Go ad-free</button></aside>}
