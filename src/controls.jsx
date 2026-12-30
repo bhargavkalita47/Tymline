@@ -35,6 +35,10 @@ function Popup({name,close,children}){
     document.body.classList.add('no-scroll')
     layers.push(close)
     dialog.showModal()
+    // Wheel offsets are available only once the dialog is in the top layer.
+    for(const wheel of dialog.querySelectorAll('.picker-wheel')){
+      wheel.scrollTop=Number(wheel.dataset.index)*44
+    }
     return ()=>{
       layers.splice(layers.indexOf(close),1)
       dialog.close()
@@ -88,13 +92,13 @@ export function DateInput({day,setDay,children,disabled=false}){
 // Two rows of padding keep the first and last values reachable at the centre.
 function Wheel({label,values,index,set}){
   const el=useRef()
-  useLayoutEffect(()=>{el.current.scrollTop=index*44},[])
+
   function jump(i){
     const next=Math.max(0,Math.min(values.length-1,i))
     el.current.scrollTop=next*44
     set(next)
   }
-  return <div className="picker-wheel" role="spinbutton" tabIndex={0} ref={el}
+  return <div className="picker-wheel" data-index={index} role="spinbutton" tabIndex={0} ref={el}
     aria-label={label} aria-valuemin={+values[0]} aria-valuemax={+values.at(-1)} aria-valuenow={+values[index]}
     onKeyDown={e=>{
       const target={ArrowDown:index+1,ArrowUp:index-1,Home:0,End:values.length-1}[e.key]
