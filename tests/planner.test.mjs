@@ -1,6 +1,22 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {start,shift,month,monday,plan,total,record,change,settle,remaining,openSlot,archive,markDate,blank,emptyNote,hasText,streak} from '../src/model.mjs'
+import {start,shift,month,monday,plan,total,record,change,openSlot,repeatDays,overlaps,markDate,blank,emptyNote,hasText,journalStats} from '../src/model.mjs'
+
+function legacy(day) {
+  const templates = [
+    ['Morning walk',420,60,0,'walk'],
+    ['Deep work',540,150,1,'focus','minutes',90],
+    ['Lunch break',750,60,2,'eat'],
+    ['Design session',870,120,3,'pen','minutes',60],
+    ['Workout',1080,75,4,'gym'],
+    ['Wind down',1275,90,1,'moon'],
+    ['Read a book',null,30,6,'book','minutes',20],
+    ['Drink water',null,30,5,'water','count',8]
+  ]
+  return {version:1, tasks:templates.map(([title,time,len,color,icon,unit='check',goal=1],i)=>({
+    id:'starter'+i,title,time,len,color,icon,unit,goal,from:day,days:repeatDays,starter:true,notes:''
+  })), log:{}, skip:{}, sleep:{}, notes:[], timer:null, prefs:{full:false,plus:false}}
+}
 
 const today='2026-12-29', next='2026-12-30', future='2027-01-12'
 test('dates follow local calendar days, including leap years and time changes',()=>{
@@ -12,14 +28,14 @@ test('dates follow local calendar days, including leap years and time changes',(
   assert.equal(month('2026-12-12',1),future)
 })
 test('starter tasks are editable, with no fabricated completions or past history',()=>{
-  const s=start(today)
+  const s=legacy(today)
   assert.equal(plan(s,'2026-12-28').length,0)
   assert.deepEqual(total(plan(s,today)),{done:0,count:8,pct:0,duration:555})
   assert.equal(openSlot(plan(s,today)),690)
   assert.equal(openSlot([{time:0,len:1440}]),null)
 })
 test('one-time untimed task is isolated to the chosen date and contributes no scheduled time',()=>{
-  const s=start(today)
+  const s=legacy(today)
   const task={...s.tasks[0],title:'Call',days:[],time:null,from:future}
   const state=change(s,future,null,task)
   assert.equal(plan(state,future).at(-1).title,'Call')
@@ -27,22 +43,22 @@ test('one-time untimed task is isolated to the chosen date and contributes no sc
   for (const d of [today,shift(future,-1),shift(future,1)]) assert.equal(plan(state,d).length,8)
 })
 test('completion and undo are idempotent and independent per date',()=>{
-  const s=start(today),id=s.tasks[0].id
+  const s=legacy(today),id=s.tasks[0].id
   const checked=record(record(s,today,id,1),today,id,1)
   assert.equal(plan(checked,today)[0].done,true)
   assert.equal(plan(checked,next)[0].done,false)
   assert.equal(total(plan(record(checked,today,id,0),today)).done,0)
-  assert.equal(streak(record(checked,next,id,1),next),2)
+  assert.equal(journalStats(checked.notes,next).streak,0)
 })
 test('custom weekdays recur only on their chosen weekdays from the start date',()=>{
-  const s=start(today)
+  const s=legacy(today)
   const state=change(s,today,null,{...s.tasks[0],title:'Weekly',days:[2]})
   assert.equal(plan(state,today).length,9)
   assert.equal(plan(state,next).length,8)
   assert.equal(plan(state,future).length,9)
 })
 test('one-off edits to recurring tasks preserve original dates and progress',()=>{
-  const s=start(today),t=s.tasks[0]
+  const s=legacy(today),t=s.tasks[0]
   const state=change(record(s,next,t.id,1),next,t,{...t,from:next,time:360,days:[]})
   assert.equal(plan(state,today)[0].time,420)
   assert.equal(plan(state,next)[0].time,360)
@@ -50,7 +66,7 @@ test('one-off edits to recurring tasks preserve original dates and progress',()=
   assert.equal(plan(state,future)[0].time,420)
 })
 test('series edits retain historical labels and future single-day exceptions',()=>{
-  const s=start(today),t=s.tasks[0]
+  const s=legacy(today),t=s.tasks[0]
   let state=change(s,future,t,{...t,title:'Long walk',from:future,days:[]})
   state=change(state,next,t,{...t,title:'Run',from:next},'series')
   assert.equal(plan(state,today)[0].title,t.title)
@@ -60,30 +76,10 @@ test('series edits retain historical labels and future single-day exceptions',()
   assert.equal(plan(state,shift(future,1))[0].title,'Run')
 })
 test('removing one occurrence preserves all other dates',()=>{
-  const s=start(today),state=change(s,next,s.tasks[0],null)
+  const s=legacy(today),state=change(s,next,s.tasks[0],null)
   assert.equal(plan(state,next).length,7)
   assert.equal(plan(state,today).length,8)
   assert.equal(plan(state,future).length,8)
-})
-test('archive and restore retain past logs and the gap',()=>{
-  const s=start(today),t=s.tasks[0]
-  let state=archive(record(s,today,t.id,1),t,today)
-  assert.equal(plan(state,today)[0].done,true)
-  assert.equal(plan(state,next).length,7)
-  state=archive(state,state.tasks[0],future)
-  assert.equal(plan(state,next).length,7)
-  assert.equal(plan(state,future).length,8)
-})
-test('pausing, expiration and manual completion resolve a single timer',()=>{
-  const s=start(today),t=s.tasks[1]
-  s.timer={day:today,id:t.id,goal:t.goal,end:60000}
-  assert.equal(remaining(s.timer,59500),1)
-  assert.equal(settle(s,59000),s)
-  assert.equal(settle(s,60000).timer,null)
-  assert.equal(plan(settle(s,70000),today)[1].done,true)
-  assert.equal(record(s,today,t.id,1).timer,null)
-  s.timer={...s.timer,end:null,seconds:33}
-  assert.equal(settle(s,99999),s)
 })
 test('journal title and blocks survive serialization without interpreting markup',()=>{
   const note=emptyNote(next)
@@ -93,18 +89,32 @@ test('journal title and blocks survive serialization without interpreting markup
   assert.deepEqual(JSON.parse(JSON.stringify(note)),note)
 })
 test('date markers are independent from task completion',()=>{
-  const s=start(today),one=markDate(s,future)
+  const s=legacy(today),one=markDate(s,future)
   assert.equal(one.marked[future],true)
   assert.equal(total(plan(one,future)).done,0)
   assert.deepEqual(markDate(one,future).marked,{})
 })
 
-import {sharedTime} from '../src/model.mjs'
-test('only the shared minutes change colour, including nested and identical tasks',()=>{
-  const a={time:60,len:60},b={time:90,len:60}
-  assert.deepEqual(sharedTime([a,b]),[[90,120]])
-  assert.deepEqual(sharedTime([a,a]),[[60,120]])
-  assert.deepEqual(sharedTime([a,b,{time:95,len:5}]),[[90,120]])
-  assert.deepEqual(sharedTime([a,{time:120,len:30},{time:null,len:90}]),[])
-  assert.deepEqual(sharedTime([a,{time:61,len:5},{time:90,len:10}]),[[61,66],[90,100]])
+test('journal rewards ignore blank, duplicate and future dates',()=>{
+  const note=day=>({...emptyNote(day),blocks:[blank('text','Hello')]})
+  const notes=[note(today),note(today),note(next),emptyNote('2026-12-28'),note(future)]
+  assert.deepEqual(journalStats(notes,next),{points:20,streak:2})
+  assert.equal(journalStats(notes,shift(next,1)).streak,2)
+  assert.equal(journalStats(notes,shift(next,2)).streak,0)
+})
+test('overlaps depend on the exact active colours, independently of order',()=>{
+  const a={time:60,len:60,color:0},b={time:90,len:60,color:1},c={time:95,len:5,color:2}
+  const parts=overlaps([a,b,c])
+  assert.deepEqual(parts.map(p=>[p.start,p.end]),[[90,95],[95,100],[100,120]])
+  assert.deepEqual(parts,overlaps([c,b,a]))
+  assert.notEqual(parts[0].color,parts[1].color)
+  assert.notEqual(parts[0].color,overlaps([a,c])[0].color)
+  assert.deepEqual(overlaps([a,{...b,time:120},{...b,time:null}]),[])
+  assert.equal(overlaps([a,a]).length,1)
+})
+test('a new calendar starts empty and events do not count toward completion',()=>{
+  const s=start()
+  assert.deepEqual(plan(s,today),[])
+  const event={event:true,from:today,time:540,len:60,days:[]}
+  assert.deepEqual(total(plan(change(s,today,null,event),today)),{done:0,count:0,pct:0,duration:60})
 })

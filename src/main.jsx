@@ -1,21 +1,21 @@
 import {useEffect,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {ChartNoAxesColumn,CalendarDays,ChevronDown,Flame,Settings2,Plus,Clock4,BookOpen,Pause,RotateCcw,Timer,CalendarCheck2,Settings,CalendarClock} from 'lucide-react'
+import {ChartNoAxesColumn,CalendarDays,ChevronDown,Flame,Plus,Clock4,BookOpen,Settings} from 'lucide-react'
 import {GlassTabBar,GlassTabBarPanel} from './components/liquid-glass/glass-tab-bar'
 import {Calendar,Dial,Timeline,Week,DateInput} from './planner.jsx'
-import {Sheet,Form,Details,Sleep,Insights,Settings as Preferences,countdown} from './sheets.jsx'
+import {Sheet,Form,Sleep,Insights,Settings as Preferences} from './sheets.jsx'
 import {Editor,Journal} from './journal.jsx'
-import {key,shift,pretty,start,plan,record,streak,settle,emptyNote,hasText} from './model.mjs'
+import {key,shift,pretty,start,plan,record,journalStats,emptyNote,hasText} from './model.mjs'
 
 const storageKey='tymline.v1'
 const nav=[['day','Planner',Clock4],['calendar','Calendar',CalendarDays],['journal','Journal',BookOpen],['insights','Insights',ChartNoAxesColumn]]
 const items=nav.map(([value,label,Icon])=>({value,label,icon:<Icon strokeWidth={1.9}/>}))
-const titles={settings:'Settings',new:'New task',edit:'Edit task',details:'Task details',sleep:'Sleep log'}
+const titles={settings:'Settings',new:'New task',edit:'Edit task',event:'New event',sleep:'Sleep log'}
 function load(){
   try{
     const json=localStorage.getItem(storageKey)
-    return {data:json?JSON.parse(json):start(key(new Date())),persisted:true}
-  }catch{return {data:start(key(new Date())),persisted:false}}
+    return {data:json?JSON.parse(json):start(),persisted:true}
+  }catch{return {data:start(),persisted:false}}
 }
 function App(){
   const [initial]=useState(load)
@@ -30,9 +30,9 @@ function App(){
   const [message,say]=useState('')
   const notice=useRef(),previous=useRef(today)
   const tasks=plan(state,day)
-  const timer=state.timer
+  const rewards=journalStats(state.notes,today)
   const task=tasks.find(t=>t.id===sheet?.id)
-  const count=streak(state,today)
+  const count=rewards.streak
   const toast=text=>{clearTimeout(notice.current);say(text);notice.current=setTimeout(()=>say(''),2100)}
   const show=(type,id,any)=>setSheet({type,id,any})
   const close=()=>setSheet(null)
@@ -41,10 +41,9 @@ function App(){
   const edit=t=>show('edit',t.id)
   const entry=n=>{open(n);window.scrollTo(0,0)}
   const mark=(t,done)=>{
-    if(done===t.done)return
-    save(record(state,day,t.id,done?t.goal:0))
+    if(t.event||done===t.done)return
+    save(record(state,day,t.id,done?(t.goal??1):0))
     window.TymlineFeedback?.pulse(done?1:0)
-    if(done&&tasks.every(b=>b.done||b.id===t.id))toast('Everything done for the day!')
   }
   const finish=()=>{open(null);window.scrollTo(0,0)}
   useEffect(()=>{
@@ -53,16 +52,11 @@ function App(){
   },[state])
   useEffect(()=>{
     const refresh=()=>tick(new Date())
-    const id=setInterval(refresh,timer?.end?500:10000)
+    const id=setInterval(refresh,10000)
     document.addEventListener('visibilitychange',refresh)
     return ()=>{clearInterval(id);document.removeEventListener('visibilitychange',refresh)}
-  },[timer?.end])
+  },[])
   useEffect(()=>{
-    if(timer?.end && timer.end<=now.getTime()){
-      save(s=>settle(s,now.getTime()))
-      toast('Focus session complete')
-      window.TymlineFeedback?.pulse(1)
-    }
     if(previous.current!==today&&!sheet&&!editor){
       if(day===previous.current)setDay(today)
       previous.current=today
@@ -83,7 +77,7 @@ function App(){
   },[sheet,tab,editor,day,today])
   const title=tab==='day'?(day===today?'Today':day===shift(today,1)?'Tomorrow':day===shift(today,-1)?'Yesterday':pretty(day,{month:'short',day:'numeric'})):items.find(a=>a.value===tab).label
   const context={state,save,now,day,setDay,today,toast,close,mark,edit,task,add}
-  const timeline=<Timeline {...context} tasks={tasks} full={state.prefs.full} edit={t=>show('details',t.id)} timer={timer}/>
+  const timeline=<Timeline {...context} tasks={tasks} full={state.prefs.full}/>
   function write(note){
     save(s=>({...s,notes:[...(hasText(note)?[note]:[]),...s.notes.filter(n=>n.id!==note.id)]}))
   }
@@ -93,7 +87,7 @@ function App(){
     else add(false)
   }
   const addName=tab==='journal'?'New entry':tab==='insights'?'Sleep log':'Add task'
-  const tools=<div className="tools row"><button className="streak" aria-label={count+' day streak. See insights'} onClick={()=>goto('insights')}><Flame size={19}/>{count}</button>
+  const tools=<div className="tools row"><button className="streak" aria-label={count+' day journal streak. See insights'} onClick={()=>goto('insights')}><Flame size={19}/>{count}</button>
     <button aria-label="Settings" className="round" onClick={()=>show('settings')}><Settings size={21}/></button></div>
   return <>
     {!persisted&&<p role="alert" className="storage-error">Storage unavailable. Changes may be lost when you close Tymline.</p>}
@@ -123,18 +117,15 @@ function App(){
               {tab==='day'&&<Week {...context}/>}
             </div>
             {tab==='day'&&<div className="columns"><Dial {...context} tasks={tasks}/>{timeline}</div>}
-            {tab==='calendar'&&<Calendar {...context} goto={goto} note={()=>{goto('journal');if(!state.notes.some(n=>n.day===day))entry(emptyNote(day))}}>{timeline}</Calendar>}
-            {tab==='journal'&&<Journal notes={state.notes} day={day} open={entry} setDay={setDay}/>}
+            {tab==='calendar'&&<Calendar addEvent={()=>show('event')} {...context} goto={goto} note={()=>{goto('journal');if(!state.notes.some(n=>n.day===day))entry(emptyNote(day))}}>{timeline}</Calendar>}
+            {tab==='journal'&&<Journal rewards={rewards} notes={state.notes} day={day} open={entry} setDay={setDay}/>}
             {tab==='insights'&&<Insights {...context} open={show}/>}
           </main>}
         </GlassTabBarPanel>)}
       </GlassTabBar>
       <button className="fab" aria-label={addName} onClick={primary}><Plus size={28}/></button>
-      {timer&&<div className="timer-banner"><button onClick={()=>{setDay(timer.day);goto('day');show('details',timer.id)}}><Timer size={16}/>{countdown(timer,now)}{!timer.end&&<Pause size={13}/>}</button>
-        <button aria-label="Reset timer" onClick={()=>save({...state,timer:null})}><RotateCcw size={15}/></button></div>}
-      {sheet&&<Sheet title={titles[sheet.type]} close={close}>
-        {['edit','new'].includes(sheet.type)&&<Form {...context} any={sheet.any}/>}
-        {sheet.type==='details'&&task&&<Details {...context}/>}
+      {sheet&&<Sheet title={task?.event?'Edit event':titles[sheet.type]} close={close}>
+        {['edit','new','event'].includes(sheet.type)&&<Form event={sheet.type==='event'||!!task?.event} {...context} any={sheet.any}/>}
         {sheet.type==='settings'&&<Preferences {...context}/>}
         {sheet.type==='sleep'&&<Sleep {...context}/>}
       </Sheet>}

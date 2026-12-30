@@ -27,20 +27,8 @@ export const uid = ()=>Date.now().toString(36)+'-'+Math.random().toString(36).sl
 export const colors=['#C2F96B','#AD9AFF','#FFAC73','#6CDBF9','#FF84B1','#61E2C4','#FFD769']
 export const weekdays=['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
 export const repeatDays=[1,2,3,4,5,6,0]
-export function start(day) {
-  const templates = [
-    ['Morning walk',420,60,0,'walk'],
-    ['Deep work',540,150,1,'focus','minutes',90],
-    ['Lunch break',750,60,2,'eat'],
-    ['Design session',870,120,3,'pen','minutes',60],
-    ['Workout',1080,75,4,'gym'],
-    ['Wind down',1275,90,1,'moon'],
-    ['Read a book',null,30,6,'book','minutes',20],
-    ['Drink water',null,30,5,'water','count',8]
-  ]
-  return {version:1, tasks:templates.map(([title,time,len,color,icon,unit='check',goal=1],i)=>({
-    id:'starter'+i,title,time,len,color,icon,unit,goal,from:day,days:repeatDays,starter:true,notes:''
-  })), log:{}, skip:{}, sleep:{}, notes:[], timer:null, prefs:{full:false,plus:false}}
+export function start(){
+  return {version:2,tasks:[],log:{},skip:{},sleep:{},notes:[],prefs:{full:false,plus:false}}
 }
 export function occurs(state,t,day) {
   if ((t.archived && t.archived<=day) || t.breaks?.some(([a,b])=>day>=a&&day<b))return false
@@ -52,22 +40,23 @@ export function plan(state,day) {
     .sort((a,b)=>(a.time??Infinity)-(b.time??Infinity))
     .map(t=>{
       const value=state.log[day]?.[t.id]||0
-      return {...t,value,done:value>=t.goal}
+      return {...t,value,done:value>=(t.goal??1)}
     })
 }
 export function total(tasks) {
+  const scheduled=tasks
+  tasks=tasks.filter(t=>!t.event)
   const done=tasks.filter(t=>t.done).length
   return {done, count:tasks.length, pct:tasks.length?Math.round(done/tasks.length*100):0,
-    duration:tasks.reduce((n,t)=>n+(t.time!==null?t.len:0),0)}
+    duration:scheduled.reduce((n,t)=>n+(t.time!==null?t.len:0),0)}
 }
 export function record(state,day,id,value) {
   const log={...state.log,[day]:{...state.log[day],[id]:value}}
-  const timer=state.timer?.id===id && state.timer.day===day ? null:state.timer
-  return {...state,log,timer}
+  return {...state,log}
 }
 // An edit from this date splits the routine. Prior occurrences retain their old labels and targets.
 export function change(state,day,original,next,scope='one') {
-  let {tasks,skip,log,timer}=state
+  let {tasks,skip,log}=state
   if (original) {
     const id=original.id
     const single=original.days.length && scope==='one'
@@ -75,7 +64,6 @@ export function change(state,day,original,next,scope='one') {
     else if(original.days.length && day>original.from)
       tasks=tasks.map(t=>t.id===id?{...t,until:day}:t)
     else tasks=tasks.filter(t=>t.id!==id)
-    if(timer?.id===id && (timer.day===day||(!single&&timer.day>day))) timer=null
   }
   if (next) {
     const id=uid()
@@ -100,26 +88,21 @@ export function change(state,day,original,next,scope='one') {
         if(old==null)continue
         const dest=k===day?task.from:k
         if(occurs({...state,skip},task,dest))log[dest]={...log[dest],[id]:
-          old>=original.goal?task.goal:original.unit===task.unit?Math.min(old,task.goal):0}
+          old>=(original.goal??1)?(task.goal??1):0}
       }
     }
   }
-  return {...state,tasks,log,skip,timer}
+  return {...state,tasks,log,skip}
 }
-export const remaining = (timer,now)=>timer.end?Math.max(0,Math.ceil((timer.end-now)/1000)):timer.seconds
-export function settle(state,now) {
-  const t=state.timer
-  if(!t||remaining(t,now)>0)return state
-  return record(state,t.day,t.id,t.goal)
-}
-export const streak = (state,day)=>{
-  let n=0
-  for(let i=0;i<=3660;i++){
-    const list=plan(state,shift(day,-i))
-    if(list.some(t=>t.done)) n++
-    else if(i)break
+export function journalStats(notes,today){
+  const days=new Set(notes.filter(n=>n.day<=today&&hasText(n)).map(n=>n.day))
+  let streak=0
+  let cursor=days.has(today)?today:shift(today,-1)
+  while(days.has(cursor)){
+    streak++
+    cursor=shift(cursor,-1)
   }
-  return n
+  return {points:days.size*10,streak}
 }
 export const blank = (kind='text',text='')=>({id:uid(),kind,text,checked:false})
 export const hasText = n=>!!(n.title.trim()||n.blocks.some(b=>b.text.trim()))
@@ -139,15 +122,6 @@ export function openSlot(tasks,len=30){
   return null
 }
 
-export function archive(state,t,today){
-  const last=state.log[today]?.[t.id]?shift(today,1):today
-  const restoring=!!t.archived
-  const since=restoring?null:last
-  const breaks=restoring&&today>t.archived?[...(t.breaks||[]),[t.archived,today]]:t.breaks
-  const tasks=state.tasks.map(task=>task.id===t.id?{...task,archived:since,breaks}:task)
-  return {...state,tasks,timer:state.timer?.id===t.id?null:state.timer}
-}
-
 export function markDate(state,day){
   const marked={...state.marked}
   if(marked[day])delete marked[day]
@@ -155,21 +129,30 @@ export function markDate(state,day){
   return {...state,marked}
 }
 
-// Half-open intervals keep adjacent tasks from appearing as overlaps.
-export function sharedTime(tasks){
-  const events=new Map()
-  for(const {time,len} of tasks){
-    if(time==null)continue
-    events.set(time,(events.get(time)||0)+1)
-    events.set(time+len,(events.get(time+len)||0)-1)
+// Split at every boundary so the tint follows the active combination.
+export function overlaps(tasks){
+  const changes=new Map()
+  function add(at,i,enter){
+    if(!changes.has(at))changes.set(at,[])
+    changes.get(at).push([i,enter])
   }
-  let active=0,start
-  const parts=[]
-  for(const [at,delta] of [...events].sort(([a],[b])=>a-b)){
-    const next=active+delta
-    if(active<2&&next>=2)start=at
-    if(active>=2&&next<2)parts.push([start,at])
-    active=next
+  tasks.forEach(({time,len},i)=>{
+    if(time==null||len<=0)return
+    add(time,i,true)
+    add(time+len,i,false)
+  })
+  const active=new Set(),parts=[]
+  let start
+  for(const [end,events] of [...changes].sort(([a],[b])=>a-b)){
+    if(active.size>1){
+      const swatches=[...active].map(i=>colors[tasks[i].color])
+      // Multiply the channels, with a slight shade for identical colours.
+      const channels=[1,3,5].map(k=>Math.round(235*swatches.reduce(
+        (v,c)=>v*parseInt(c.slice(k,k+2),16)/255,1)))
+      parts.push({start,end,color:'rgb('+channels.join(',')+')'})
+    }
+    for(const [i,enter] of events)enter?active.add(i):active.delete(i)
+    start=end
   }
   return parts
 }

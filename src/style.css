@@ -327,3 +327,14 @@ dialog::backdrop{background:#04050aad;backdrop-filter:blur(7px)}
  .day-chosen button:first-child svg{display:none}
  .grid-month button{font-size:14px}
 }
+
+.heading .week{grid-template-columns:24px minmax(0,1fr) 24px}
+.date-strip{display:flex;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory;overscroll-behavior-x:contain}
+.date-strip::-webkit-scrollbar{display:none}
+.date-strip .day{flex:0 0 calc(100% / 7);scroll-snap-align:center;min-width:0}
+.color-bar{width:5px;height:34px;flex:none;border-radius:5px;background:var(--color)}
+.calendar-actions{display:flex;gap:10px;margin-top:18px}
+.calendar-actions button{flex:1;gap:6px;background:#282930;color:var(--lime);font-size:15px;padding:13px;border-radius:16px}
+.journal-score{font-size:14px;color:var(--lime);margin-bottom:18px;font-weight:580}
+.task-main{min-width:0;padding-right:10px}
+.add-title{color:var(--muted);font-size:14px;padding:12px 0}

@@ -4,7 +4,7 @@ import {blank,hasText,emptyNote,pretty,uid} from './model.mjs'
 import {DateInput} from './planner.jsx'
 
 const formats={text:[Type,'Text'],heading:[Heading2,'Heading'],bullet:[List,'Bullet list'],todo:[SquareCheckBig,'To-do'],quote:[Quote,'Quote'],divider:[Minus,'Divider']}
-const placeholder={heading:'Heading',text:'Start writing, or type / for blocks',bullet:'List item',todo:'To-do',quote:'Quote'}
+const placeholder={heading:'Heading',text:'Start writing…',bullet:'List item',todo:'To-do',quote:'Quote'}
 function Block({block:b,change,keyboard,focus,menu}){
   const ref=useRef()
   useLayoutEffect(()=>{
@@ -20,6 +20,7 @@ function Block({block:b,change,keyboard,focus,menu}){
 }
 export function Editor({base,update,close,remove,persisted}){
   const [note,set]=useState(base),[active,select]=useState(0),[menu,toggle]=useState(false)
+  const [showTitle,revealTitle]=useState(!hasText(base)||!!base.title.trim())
   const [confirm,ask]=useState(false)
   const pending=useRef(null)
   const blocks=note.blocks
@@ -97,7 +98,7 @@ export function Editor({base,update,close,remove,persisted}){
     </header>
     {confirm&&<div className="confirm"><span>Delete this entry?</span><button onClick={()=>ask(false)}>Cancel</button><button className="danger" onClick={()=>remove(note)}>Delete</button></div>}
     <DateInput day={note.day} setDay={day=>patch({day})}><CalendarDays size={16}/>{pretty(note.day)}<ChevronDown size={16}/></DateInput>
-    <input autoFocus={!note.title} className="note-title" aria-label="Entry title" placeholder="Untitled" value={note.title} onChange={e=>patch({title:e.target.value})} onKeyDown={e=>{if(e.key==='Enter')document.getElementById('block-'+blocks[0].id)?.focus()}}/>
+    {showTitle?<input autoFocus={!note.title} className="note-title" aria-label="Entry title" placeholder="Title" value={note.title} onChange={e=>patch({title:e.target.value})} onKeyDown={e=>{if(e.key==='Enter')document.getElementById('block-'+blocks[0].id)?.focus()}}/>:<button className="add-title" onClick={()=>revealTitle(true)}>+ Title</button>}
     <div className="page-blocks">
       {blocks.map((b,i)=><Block key={b.id} block={b} change={p=>change(i,p)} keyboard={e=>keyboard(e,i)}
         focus={()=>{select(i);if(active!==i)toggle(false)}} menu={()=>{select(i);toggle(active!==i||!menu)}}/>)}
@@ -119,21 +120,21 @@ export function Editor({base,update,close,remove,persisted}){
   </div>
 }
 
-export function Journal({notes,day,open,setDay}){
+export function Journal({rewards,notes,day,open,setDay}){
   const [q,query]=useState('')
   const filtered=notes.filter(n=>(n.title+' '+n.blocks.map(b=>b.text).join(' ')).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>b.day.localeCompare(a.day)||b.updated-a.updated)
   const selected=filtered.filter(n=>n.day===day),other=filtered.filter(n=>n.day!==day)
   const preview=n=><button className="note-card" key={n.id} onClick={()=>{setDay(n.day);open(n)}}>
     <small>{pretty(n.day,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</small>
-    <h3>{n.title||'Untitled'}</h3><p>{n.blocks.map(b=>b.text).filter(Boolean).join(' · ')}</p></button>
+    {n.title.trim()&&<h3>{n.title}</h3>}<p>{n.blocks.map(b=>b.text).filter(Boolean).join(' · ')}</p></button>
   return <div className="journal">
+    <div className="journal-score">{rewards.points} points · {rewards.streak} day streak</div>
     <label className="search"><Search size={20}/><input type="search" aria-label="Search entries" placeholder="Search entries" value={q} onChange={e=>query(e.target.value)}/></label>
     <div className="section-title">
       <DateInput day={day} setDay={setDay}><h2>{pretty(day,{month:'long',day:'numeric'})}</h2><ChevronDown size={17}/></DateInput>
       <button onClick={()=>open(emptyNote(day))}><Plus size={17}/> New entry</button>
     </div>
     <div className="entries">{selected.map(preview)}</div>
-    {!selected.length&&!q&&<button className="blank-entry" onClick={()=>open(emptyNote(day))}><NotebookPen/><strong>Write your first thought of the day</strong><span>Add a note, a checklist or a reflection.</span></button>}
     {!!other.length&&<><h2>Other dates</h2><div className="entries">{other.map(preview)}</div></>}
     {!filtered.length&&q&&<p className="empty">No matching entries</p>}
   </div>

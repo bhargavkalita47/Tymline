@@ -2,15 +2,12 @@
 
 Android-first planner and journal. [Open the Cloudflare preview](https://tymline.pages.dev).
 
-## Prototype 0.3.1
+## Planner preview
 
-- Select a weekday or any date in Calendar. Use the month heading to jump across years, the star to mark a date, and the date beside the star to open its daily plan.
-- Drag a block around the 24-hour dial to adjust that date only. Select it and drag either white handle to resize. Tapping the center edits the details. The dial uses local time. Magenta shows shared time between overlapping blocks. A white dot shows the current time.
-- Swipe right to finish, left to reopen, or use the circular checkbox. Timed tasks appear first. Anytime tasks have no start time or deadline. The timeline filters all, remaining and completed tasks.
-- Repeating habits support daily, weekdays or custom weekdays. Edit one occurrence or change the series from the selected day forward. Manage archived habits under Settings. Remove the optional starter routine there.
-- Set a count or focus target. One timer runs at a time and checks wall time when the app resumes. No background notification or alarm.
-- Journal entries autosave to this device. Type / in an empty block for headings, checkboxes, lists, dividers and quotes. Use block options to move, duplicate or delete blocks. Entries are searchable.
-- Insights shows the trailing week, manually logged sleep by wake date, awards and a sample ad placement. The ad-free preview in Settings simulates a subscription for layout testing. No billing, production ads, account, telemetry or cloud sync is configured.
+- The planner opens on the selected local day with a scrolling date strip, 24-hour dial and vertical timeline. The white line shows the current time. Overlapping minutes use a multiply blend of the active colors.
+- Tasks have a time block or can be done anytime. Calendar events reserve time without a completion checkbox. Existing repeating plans retain their scheduled dates.
+- Journal entries autosave locally. Titles are optional. The editor supports headings, checklists, lists, dividers and quotes. A day with at least one saved entry earns 10 points. The streak counts consecutive journal dates through today or yesterday. Future dates do not count until they arrive.
+- Sleep is logged by wake date in Insights. Ads and subscriptions are previews only.
 
 ## Development
 
@@ -30,7 +27,7 @@ Use JDK 17, Android SDK platform 36 and build tools 36.0.0, plus zip and unzip. 
 
 Use the same test keystore and a nondecreasing version code for in-place updates. The local script creates a test-only key at `~/.android/tymline-test.jks` unless `TYMLINE_TEST_STORE` points to a different test store. Never commit keystores. A different test signing certificate can require uninstalling first, which deletes local data. Do not use this key for Play Store release.
 
-The test package ID is `app.tymline.planner`. Dayarc can remain installed separately. A new install starts with editable examples and no recorded progress. Browser and APK storage are independent. The app has no import or data migration yet. Use sample data during testing.
+The test package ID is `app.tymline.planner`. Dayarc can remain installed separately. A new install starts empty. Browser and APK storage are independent. The app has no import or data migration yet. Use sample data during testing.
 
 ## Release work
 
