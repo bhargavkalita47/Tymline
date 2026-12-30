@@ -479,7 +479,6 @@ summary{cursor:pointer}
 .filter-option[disabled]{opacity:.85}
 .add-choices{display:grid;gap:4px}
 .repeat-hint{display:block;margin:0 0 7px}
-.calendar-empty{color:var(--muted);text-align:center;font-size:14px}
 .life-line button[aria-pressed]{flex-shrink:0;color:var(--accent)}
 .filter-menu .filter-option{min-height:39px}
 
@@ -541,8 +540,7 @@ button.cap,.pane-top button.cap{width:42px;height:42px;min-width:42px;padding:0;
 .extras[open] summary:after{content:'−'}
 .extras .palette{margin-bottom:10px}
 .extras label{font-size:13px;color:#c4c6cd}
-.ring-help,.key-row,.key-row button,.choice-card>button,.kind-icon,.bell{display:flex;align-items:center}
-.ring-help{font-size:13px;letter-spacing:-.01em;gap:10px;color:#d7dce9;line-height:1.35;min-height:28px}
+.key-row,.key-row button,.choice-card>button,.kind-icon,.bell{display:flex;align-items:center}
 .key-row{gap:3px;justify-content:space-evenly;margin:6px auto 0;max-width:390px}
 .key-row button{gap:5px;min-height:42px;font-size:13px;color:#d8dce8}
 .key-row svg{width:22px;height:22px}
@@ -596,7 +594,6 @@ button.cap,.pane-top button.cap{width:42px;height:42px;min-width:42px;padding:0;
 .day-reminders{margin-bottom:16px}
 .agenda .upcoming{margin:10px 0 12px}
 .agenda .upcoming summary{color:#a2bfe9}
-.agenda .calendar-empty{width:100%;min-height:48px;white-space:normal;color:var(--ink)}
 @media(max-width:378px){
  .planner-pane .sheet{padding-inline:14px}
  .pane-top{padding-inline:16px}
@@ -616,3 +613,10 @@ button.cap,.pane-top button.cap{width:42px;height:42px;min-width:42px;padding:0;
 .calendar-box .grid-month button.current[aria-pressed=true]{outline-color:#b7d4ff}
 .calendar-box .grid-month button[aria-pressed=true] .dots i{outline:1px solid #182952}
 @media(max-width:350px){.calendar-key{font-size:9.5px}.calendar-key span{gap:3px}.calendar-key i{width:5px;height:5px}}
+
+.sheet .plan-tabs button:has(svg){gap:4px}
+.sheet .plan-tabs button svg{width:17px;height:17px}
+@media(max-width:360px){
+ .sheet .plan-tabs button:has(svg){gap:2px;font-size:11px}
+ .sheet .plan-tabs button svg{width:14px;height:14px}
+}

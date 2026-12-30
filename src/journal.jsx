@@ -98,7 +98,7 @@ export function Editor({base,update,close,remove,persisted}){
   return <div className="editor">
     <header className="section-title">
       <button onClick={close}><ChevronLeft size={20}/>Journal</button>
-      <small>{!persisted?'Storage unavailable':hasText(note)?'Saved on device':'Draft'}</small>
+      <small>{!persisted?'Storage unavailable':hasText(note)?'Saved':'Draft'}</small>
       <button className="round" aria-label="Delete entry" onClick={()=>ask(!confirm)} data-glass-host=""><Finish/><Trash2 size={18}/></button>
     </header>
     {confirm&&<Confirm label="Slide to delete entry" cancel={()=>ask(false)} action={()=>remove(note)}/>}
@@ -133,14 +133,14 @@ export function Journal({rewards,notes,day,open,setDay}){
   })
   const selected=filtered.filter(n=>n.day===day),other=filtered.filter(n=>n.day!==day)
   const preview=n=><Card className="note-card" key={n.id}><button onClick={() =>{setDay(n.day);open(n)}}>
-    <small>{pretty(n.day,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</small>
+    {n.day!==day&&<small>{pretty(n.day,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</small>}
     {n.title.trim()&&<h3>{n.title}</h3>}<p>{n.blocks.map(b=>b.text).filter(Boolean).join(' · ')}</p></button></Card>
   return <div className="journal">
     <div className="journal-score">{rewards.points} points · {rewards.streak} day streak</div>
     <GlassSearch className="journal-search" label="Search entries" placeholder="Search entries" surface="hybrid"
       layers={[{value:'entries',label:'Journal',icon:<BookOpen/>,items:results}]}
       onAction={item=>{const n=notes.find(n=>n.id===item.value);if(n){setDay(n.day);open(n)}}}/>
-    {selected.length?<h2>Entries</h2>:<button className="write-entry" data-glass-host="" onClick={()=>open(emptyNote(day))}><Finish/><NotebookPen size={19}/>New entry</button>}
+    {!selected.length&&<button className="write-entry" data-glass-host="" onClick={()=>open(emptyNote(day))}><Finish/><NotebookPen size={19}/>New entry</button>}
     <div className="entries">{selected.map(preview)}</div>
     {!!other.length&&<><h2>Other dates</h2><div className="entries">{other.map(preview)}</div></>}
   </div>

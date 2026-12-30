@@ -5,7 +5,7 @@ import {native,pulse,parseBackup} from './mobile.mjs'
 import {DateInput,TimeField,useOutside,Confirm} from './controls.jsx'
 import {useEffect,useLayoutEffect,useState} from 'react'
 import {Check,Trash2,ChevronRight,X,Flame,Moon} from 'lucide-react'
-import {randomColor,colors,hhmm,minutes,plan,total,change,pretty,date,range,shift,duration,journalStats,openSlot,weekdays,clock,key} from './model.mjs'
+import {randomColor,colors,hhmm,minutes,plan,total,change,pretty,date,range,shift,duration,journalStats,openSlot,weekdays,key} from './model.mjs'
 
 export {Pane as Sheet}
 function Preference({on,toggle,children}){
@@ -64,36 +64,34 @@ export function Form({event,task,day,any,state,save,setDay,toast,close,block,set
       setDay(target)
     }
     close()
-    toast(remove?'Removed from plan':next.time==null?'Saved to Anytime':next.major?'Saved to the outer ring':'Saved to the middle ring')
+    if(remove)toast('Removed')
   }
   return <form noValidate onSubmit={e=>{e.preventDefault();if(!del&&(!e.nativeEvent.submitter||e.nativeEvent.submitter.matches('.primary')))commit()}}>
     {!event&&<Tabs className="plan-tabs" aria-label="Plan type"
-      options={[{value:'task',label:'Task'},{value:'block',label:'Time block'},{value:'any',label:'Anytime'}]}
+      options={[{value:'task',label:'Task',icon:<RingKey index={1}/>,'aria-label':'Task, middle ring'},{value:'block',label:'Time block',icon:<RingKey index={0}/>,'aria-label':'Time block, outer ring'},{value:'any',label:'Anytime','aria-label':'Anytime, no ring'}]}
       value={t.major?'block':t.time===null?'any':'task'}
       onValueChange={v=>patch({time:v==='any'?null:time,major:v==='block'})}/>}
-    <div className="ring-help">{t.time!==null&&<RingKey index={t.major?0:1}/>}
-      {t.major?'Outer ring · Work, school or gym':t.time===null?'Checklist only · No time on the dial':event?'Middle ring · An event has no checkbox':'Middle ring · A walk, call or errand'}</div>
     <Input size="lg" className="w-full" aria-label={event?'Event name':t.major?'Time block name':'Task name'}
-      placeholder={event?'Event name':t.major?'Work, school, gym…':'What do you need to do?'} required maxLength={110} value={t.title} onValueChange={title=>patch({title})}/>
+      placeholder="Name" required maxLength={110} value={t.title} onValueChange={title=>patch({title})}/>
     {recurring&&<Tabs className="plan-tabs" aria-label="Edit repeat" value={scope}
       options={[{value:'one',label:'Just this day'},{value:'series',label:'This & following'}]}
       onValueChange={v=>{apply(v);choose(day);ask(false)}}/>}
     <div className="picker-field">Date<DateInput day={from} setDay={choose} disabled={scope==='series'}/></div>
     {t.time!==null&&<><div className="field-row">
-      <TimeField label="Start time" value={t.time} full={state.prefs.full} onChange={n=>{remember(n);patch({time:n,len:Math.min(1440-n,t.len>=5?t.len:30)})}}/>
-      <TimeField label="End time" value={(t.time+Number(t.len))%1440} full={state.prefs.full} onChange={end=>patch({len:(end||1440)-t.time})}/>
+      <TimeField label="Start" value={t.time} full={state.prefs.full} onChange={n=>{remember(n);patch({time:n,len:Math.min(1440-n,t.len>=5?t.len:30)})}}/>
+      <TimeField label="End" value={(t.time+Number(t.len))%1440} full={state.prefs.full} onChange={end=>patch({len:(end||1440)-t.time})}/>
     </div></>}
-    <Notify on={t.notify} change={notify=>patch({notify})} detail={t.time==null?'At a time you choose':'At the start · '+clock(t.time,state.prefs.full)}>
+    <Notify on={t.notify} change={notify=>patch({notify})} detail={t.notify&&t.time!=null?'At start':undefined}>
       {t.time===null&&<TimeField label="Notify at" value={alertMinute} full={state.prefs.full} onChange={notifyTime=>patch({notifyTime})}/>}
     </Notify>
-    {!occurrence&&<div><small className="repeat-hint">{days.length?'Repeat every week':'Repeat weekly · optional'}</small><div className="days" aria-label="Repeat weekly">{[1,2,3,4,5,6,0].map(i=><button type="button" key={i} data-glass-host="" aria-label={'Repeat '+weekdays[i]} aria-pressed={days.includes(i)} onClick={()=>patch({days:days.includes(i)?days.filter(n=>n!==i):[...days,i]})}><Finish tinted={days.includes(i)}/>{weekdays[i].slice(0,2)}</button>)}</div></div>}
+    {!occurrence&&<div><small className="repeat-hint">Repeat weekly</small><div className="days" aria-label="Repeat weekly">{[1,2,3,4,5,6,0].map(i=><button type="button" key={i} data-glass-host="" aria-label={'Repeat '+weekdays[i]} aria-pressed={days.includes(i)} onClick={()=>patch({days:days.includes(i)?days.filter(n=>n!==i):[...days,i]})}><Finish tinted={days.includes(i)}/>{weekdays[i].slice(0,2)}</button>)}</div></div>}
     <details className="extras" open={!!task?.notes}><summary><span style={{background:colors[t.color]}}/>Colour and notes</summary>
     <div className="palette">{colors.map((c,i)=><button type="button" aria-pressed={t.color===i} aria-label={['Lime','Violet','Orange','Blue','Pink','Mint','Yellow'][i]} key={c} style={{background:c}} onClick={()=>patch({color:i})}>{t.color===i&&<Check size={18}/>}</button>)}</div>
-    <label>Notes<Card className="note-field"><textarea placeholder="Optional details" rows={2} value={t.notes} onChange={e=>patch({notes:e.target.value})}/></Card></label></details>
+    <label>Notes<Card className="note-field"><textarea rows={2} value={t.notes} onChange={e=>patch({notes:e.target.value})}/></Card></label></details>
     {error&&<p role="alert" className="warn">{error}</p>}
     {del?<Confirm label={scope==='series'?'Remove future tasks':event?'Slide to delete event':'Slide to delete task'} cancel={()=>ask(false)} action={()=>commit(true)}/>:
     <div className="actions">{task&&<Button className="danger" type="button" aria-label={event?'Delete event':t.major?'Delete time block':'Delete task'} onClick={()=>ask(true)}><Trash2 size={20}/></Button>}
-      <button className="primary" type="submit" data-glass-host=""><Finish tinted/>{task?'Save changes':event?'Add event':t.major?'Add time block':'Add task'}</button></div>}
+      <button className="primary" type="submit" data-glass-host=""><Finish tinted/>{task?'Save':'Add'}</button></div>}
   </form>
 }
 export function Settings({state,save,close,day,today,toast}){
@@ -126,7 +124,7 @@ export function Settings({state,save,close,day,today,toast}){
     {native?.openAlerts&&<Button className="setting" onClick={()=>native.openAlerts()}>Phone notifications<ChevronRight size={18}/></Button>}
     {native?.precise&&!native.precise()&&<>
       <Button className="setting" onClick={()=>native.openTiming()}>Allow precise reminders<ChevronRight size={18}/></Button>
-      <small>Android may delay alerts until you allow Alarms &amp; reminders.</small>
+      <small>Android may delay alerts without permission.</small>
     </>}
     {native?.backup&&<>
       <Button className="setting" onClick={()=>native.backup(JSON.stringify(state))}>Back up my data<ChevronRight size={18}/></Button>
@@ -135,7 +133,6 @@ export function Settings({state,save,close,day,today,toast}){
         <Button className="setting" onClick={()=>{warn('');native.restore()}}>Restore a backup<ChevronRight size={18}/></Button>}
       {error&&<small role="alert">{error}</small>}
     </>}
-    <small>Stored on this device</small>
   </div>
 }
 

@@ -28,7 +28,7 @@ export function MarkForm({state,save,day,setDay,close,markId,today,toast,payment
     save({...state,marks:[...(state.marks||[]).filter(e=>e.id!==m.id),...remove?[]:[next]]})
     if(!remove&&(!markId||m.from!==state.marks.find(e=>e.id===markId).from))setDay(m.from)
     close()
-    toast(remove?'Removed from calendar':'Saved to calendar')
+    if(remove)toast('Removed')
   }
   function notify(on){
     const now=new Date()
@@ -36,7 +36,7 @@ export function MarkForm({state,save,day,setDay,close,markId,today,toast,payment
     patch({alert:on?0:null,minute:m.minute??(m.from===today?suggested:540)})
   }
   return <form onSubmit={e=>{e.preventDefault();if(!del&&(!e.nativeEvent.submitter||e.nativeEvent.submitter.matches('.primary')))submit(false)}}>
-    <Input className="w-full" size="lg" aria-label={payment?'Payment name':'Reminder name'} placeholder={payment?'What is the payment for?':'What do you want to remember?'} value={m.title} maxLength={110} onValueChange={title=>patch({title})}/>
+    <Input className="w-full" size="lg" aria-label={payment?'Payment name':'Reminder name'} placeholder="Name" value={m.title} maxLength={110} onValueChange={title=>patch({title})}/>
     <Choice label="Type" value={m.kind} options={(payment?kinds.slice(0,5):kinds.slice(5)).map(k=>[k,k])} change={kind=>{
       const i=kinds.indexOf(kind)
       customize(false)
@@ -49,7 +49,7 @@ export function MarkForm({state,save,day,setDay,close,markId,today,toast,payment
     {custom&&<div className="field-row"><label>Every<Input className="w-full" clearable={false} required type="number" inputMode="numeric" min="1" max="365" value={String(m.step)} onValueChange={step=>patch({step})}/></label>
     <Choice label="Unit" value={m.unit} change={unit=>patch({unit})} options={['day','week','month','year'].map(u=>[u,u+(+m.step===1?'':'s')])}/></div>}
     {m.payment&&<label>Amount (₹)<Input className="w-full" clearable={false} placeholder="Optional" type="number" min="0" step=".01" value={m.amount??''} onValueChange={amount=>patch({amount})}/></label>}
-    <Notify on={m.alert!=null} change={notify} detail={m.alert==null?'Choose a day and time':undefined}>
+    <Notify on={m.alert!=null} change={notify}>
       <div className="field-row">
         <Choice label="When" value={m.alert} change={alert=>patch({alert})}
           options={[0,1,2,3,7,14].map(n=>[n,n?n+(n===1?' day before':' days before'):'Same day'])}/>
@@ -59,7 +59,7 @@ export function MarkForm({state,save,day,setDay,close,markId,today,toast,payment
     {error&&<small role="alert" className="warn">{error}</small>}
     <details className="extras"><summary><span style={{background:colors[m.color]}}/>Colour</summary><div className="palette">{colors.map((c,i)=><button key={c} type="button" aria-label={c} style={{background:c}} onClick={()=>patch({color:i})}>{m.color===i&&<Check size={18}/>}</button>)}</div></details>
     {Object.keys(m.paid).length>0&&<details><summary>Payment history</summary>{Object.entries(m.paid).sort().reverse().map(([d,v])=><p key={d}>{d} · Paid {v.on} {v.amount&&amount(v.amount)}</p>)}</details>}
-    {del?<Confirm label={payment?'Delete with history':'Delete reminder'} cancel={()=>ask(false)} action={()=>submit(true)}/>:<div className="actions">{markId&&<Button className="danger" type="button" aria-label={payment?'Delete payment':'Delete reminder'} onClick={()=>ask(true)}><Trash2 size={18}/></Button>}<button className="primary" data-glass-host=""><Finish tinted/>{markId?m.unit==='once'?'Save changes':'Save all dates':payment?'Add payment':'Add reminder'}</button></div>}
+    {del?<Confirm label={payment?'Delete with history':'Delete reminder'} cancel={()=>ask(false)} action={()=>submit(true)}/>:<div className="actions">{markId&&<Button className="danger" type="button" aria-label={payment?'Delete payment':'Delete reminder'} onClick={()=>ask(true)}><Trash2 size={18}/></Button>}<button className="primary" data-glass-host=""><Finish tinted/>{markId?m.unit==='once'?'Save':'Save all dates':'Add'}</button></div>}
   </form>
 }
 export function Marks({state,day,save,today,open,setDay,monthly=true}){
@@ -75,8 +75,9 @@ export function Marks({state,day,save,today,open,setDay,monthly=true}){
     {marksOn(state,day).map(e=><Card className="agenda-mark" key={e.id}>
       <button className="mark-info" onClick={()=>open(e.payment?'bill':'mark',e.id)}>
         <strong><i className="mark-colour" style={{background:colors[e.color]}}/>{e.title} {e.payment&&e.amount&&amount(e.paid[day]?.amount||e.amount)}</strong>
-        <small>{e.payment?(e.paid[day]?'Paid':day<today?'Overdue':day===today?'Due today':'Payment due'):e.kind==='Custom'?'Reminder':e.kind}
-          {e.alert!=null&&!e.paid[day]&&<> · <Bell size={12}/>{e.alert?e.alert+'d before · ':''}{clock(e.minute??540,state.prefs.full)}</>}</small>
+        {!e.paid[day]&&(e.payment||e.alert!=null||(e.kind!=='Custom'&&e.kind!==e.title))&&<small>
+          {e.payment?(day<today?'Overdue':day===today?'Due today':'Payment due'):e.kind!=='Custom'&&e.kind!==e.title?e.kind:null}
+          {e.alert!=null&&<><Bell size={12}/>{e.alert?e.alert+'d before · ':''}{clock(e.minute??540,state.prefs.full)}</>}</small>}
       </button>
       {e.payment&&<Button size="sm" aria-pressed={!!e.paid[day]} onClick={()=>toggle(e)}>{e.paid[day]?'Paid ✓':'Mark paid'}</Button>}
     </Card>)}

@@ -175,7 +175,7 @@ function App(){
                   {tab!=='calendar'&&<DateInput day={day} setDay={setDay}>{pretty(day,{weekday:'long',month:'short',day:'numeric',...(day.slice(0,4)!==today.slice(0,4)?{year:'numeric'}:{})})}<ChevronDown size={14}/></DateInput>}
                 </div>{tools}
               </div>
-              {tab==='day'&&day!==today&&<Button size="sm" className="jump-back" onClick={goToday}>Back to today</Button>}
+              {tab==='day'&&day!==today&&<Button size="sm" className="jump-back" onClick={goToday}>Today</Button>}
               {tab==='day'&&<Week reset={reset} day={day} today={today} setDay={setDay}/>}
             </div>
             {tab==='day'&&<div className="columns"><Dial {...context} tasks={shown} covered={!!sheet}/>{timeline}</div>}
@@ -189,13 +189,13 @@ function App(){
       {sheet&&<Sheet key={sheet.type} title={sheet.title??(sheet.type==='choose'?'Add to '+pretty(day,{month:'short',day:'numeric'}):task?.actual?'Edit activity':task?.major?'Edit time block':task?.event?'Edit event':titles[sheet.type])} close={close}>
         {sheet.type==='choose'&&<div className="add-choices">
           {[
-            ['new','Task','Walk, call, errand · Middle ring',<RingKey index={1}/>],
-            ['block','Time block','Work, school, gym · Outer ring',<RingKey index={0}/>],
-            ['event','Event','Meeting or appointment · Middle ring',<CalendarDays size={23}/>],
-            ['mark','Reminder','Birthday, exam or deadline',<Bell size={22}/>],
-            ['bill','Payment','Rent, EMI or subscription',<CreditCard size={23}/>]
+            ['new','Task','Middle ring · Walk, call',<RingKey index={1}/>],
+            ['block','Time block','Outer ring · Work, school, gym',<RingKey index={0}/>],
+            ['event','Event','Middle ring · Meeting',<CalendarDays size={23}/>],
+            ['mark','Reminder',null,<Bell size={22}/>],
+            ['bill','Payment',null,<CreditCard size={23}/>]
           ].map(([type,label,detail,icon])=><Card className="choice-card" surface="liquid" tint={0.91} blur={18} optics={choiceOptics} key={type}><button onClick={()=>show(type)}>
-             <span className="kind-icon">{icon}</span><span><strong>{label}</strong><small>{detail}</small></span><ChevronRight size={16}/></button></Card>)}
+             <span className="kind-icon">{icon}</span><span><strong>{label}</strong>{detail&&<small>{detail}</small>}</span><ChevronRight size={16}/></button></Card>)}
         </div>}
         {['edit','new','block','event'].includes(sheet.type)&&<Form rename={title=>setSheet(current=>current&&current.type===sheet.type?{...current,title}:current)} block={sheet.type==='block'} event={sheet.type==='event'||!!task?.event&&!task?.major} {...context} any={sheet.any}/>}
         {['bill','mark'].includes(sheet.type)&&<MarkForm payment={sheet.type==='bill'} {...context} markId={sheet.id}/>}

@@ -17,15 +17,14 @@ export function Trends({state,day,today,now}){
     <h3>{pretty(r.first,{month:'short',day:'numeric'})}{r.first!==r.last?' – '+pretty(r.last,{month:'short',day:'numeric',year:'numeric'}):''}</h3>
     {bar('Planned',r.planned,'var(--accent)',max)}
     {bar('Recorded',r.actual,'#ad9aff',max)}
-    <p>{fmt(r.free)} unallocated · {fmt(r.missing)} elapsed without a recording</p>
+    <p>{fmt(r.free)} free · {fmt(r.missing)} unrecorded</p>
     <p>Previous {period.toLowerCase()} · {fmt(prev.planned)} planned, {fmt(prev.actual)} recorded</p>
-    {r.actual>0&&prev.actual>0&&<p>You recorded {fmt(Math.abs(r.actual-prev.actual))} {r.actual>=prev.actual?'more':'less'} than in the previous {period.toLowerCase()}.</p>}
-    {r.accuracy!==null&&<p>{r.accuracy}% estimate accuracy for matching names on the same day</p>}
+    {r.accuracy!==null&&<p>{r.accuracy}% accuracy · Same-day matches</p>}
     {rings.map((name,i)=>{
       const items=r.groups.filter(g=>g.ring===i)
       return items.length?<details key={name}><summary>{name} · {fmt(items.reduce((n,t)=>n+t.minutes,0))}</summary>
         {items.map(t=><div key={t.title+t.color}>{bar(t.title,t.minutes,colors[t.color],i===2?r.actual:r.planned)}</div>)}
-        <p>Overlaps share minutes equally within each total.</p></details>:null
+        <p>Overlapping time is split equally.</p></details>:null
     })}
     <p>{r.count?Math.round(100*r.done/r.count)+'% completed · ':''}{r.entries}/{r.days} days journaled</p>
     {!!r.nights&&<p>{fmt(r.avg)} average sleep{r.variation!==null?' · '+fmt(r.variation)+' average wake-time change':''}</p>}

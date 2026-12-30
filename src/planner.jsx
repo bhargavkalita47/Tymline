@@ -211,17 +211,13 @@ export function Dial({tasks,day,today,now,state,edit,save,toast,open,covered}){
     </div>
     <div className="key-row">
       {layout.map(({id})=><button key={id} aria-label={['Add time block to outer ring','Add task to middle ring','How to record on the inner ring'][id]} onClick={()=>{
-        if(id===2)toast(day!==today?'Go to today and tap the time to record':state.running?'Tap Stop in the centre to finish':'Inner ring · Tap the time, then Start activity')
+        if(id===2)toast(day!==today?'Record from Today':state.running?'Tap Stop to finish':'Tap the time to record')
         else open(id===0?'block':'new')
       }}><RingKey index={id}/>{['Blocks','Tasks','Recorded'][id]}</button>)}
     </div>
-    {focus?<div className="hint">{!focus.actual&&<span>Drag to move · White dots resize</span>}<button onClick={()=>select(null)} aria-label="Close selection"><X size={16}/> Close</button></div>:
-      day===today&&!state.running&&!state.activities?.length&&!planned.length?<div className="summary"><span>Tap the time to record on the inner ring</span></div>:
-      planned.length>0&&<div className="summary">
-        {stats.duration>0&&<span><Clock3/>{duration(stats.duration)} planned</span>}
-        {stats.duration>0&&stats.count>0&&<i/>}
-        {stats.count>0&&<span><CircleCheck/>{stats.count===stats.done?'All done':(stats.count-stats.done)+' left'}</span>}
-      </div>}
+    {focus?<div className="hint"><button onClick={()=>select(null)} aria-label="Close selection"><X size={16}/> Close</button></div>:
+      day===today&&!state.running&&!state.activities?.length&&!planned.length?<div className="summary"><span>Tap the time to record</span></div>:
+      stats.duration>0&&<div className="summary"><span><Clock3/>{duration(stats.duration)} planned</span></div>}
   </div>
 }
 
@@ -230,7 +226,7 @@ const TaskRow=memo(function TaskRow({t,mark,edit,full}){
   const click=useRef(0)
   const timed=t.time!=null
   const [time,period]=timed?clock(Math.floor(t.time),full).split(' '):[]
-  const meta=[t.actual?t.live?'Recording':'Recorded':t.major?'Outer · Block':t.event?'Middle · Event':timed?'Middle · Task':'',timed?(t.len<1?Math.floor(t.len*60)+'s':duration(Math.round(t.len))):''].filter(Boolean).join(' · ')
+  const meta=[t.actual?t.live?'Recording':'Recorded':t.major?'Block':t.event?'Event':'',timed?(t.len<1?Math.floor(t.len*60)+'s':duration(Math.round(t.len))):''].filter(Boolean).join(' · ')
   const color=colors[t.color]
   function pointerDown(e){
     if(t.event||e.button!==0||e.target.closest(".complete-task"))return
@@ -290,14 +286,13 @@ export function Timeline(props){
   const reminders=marksOn(state,props.day)
   return <section className="timeline">
     {!calendar&&reminders.length>0&&<div className="day-reminders"><Marks {...props} monthly={false}/></div>}
-    {calendar?!tasks.length&&!reminders.length&&<Button className="calendar-empty" onClick={()=>props.open('choose')}><Plus size={16}/>Add your first plan for this day</Button>:
-    <div className="section-title"><h2>Timeline</h2>
+    {!calendar&&<div className="section-title"><h2>Timeline</h2>
       <Filter value={filter} set={byStatus} hidden={hidden} toggle={i=>{setFilter('All');updateRings(changeRings(hidden,i))}}/></div>}
     {rows(true)}
     {flexible.length>0&&<><h3 className="anytime">Anytime</h3>{flexible}</>}
     {!items.length&&(!calendar||filter!=='All'||tasks.length>0)&&<Card className="empty"><CircleCheck/><h3>{filter!=='All'?filter==='Completed'?'No completed tasks':'No tasks left':tasks.length?'No items in these rings':reminders.length?'No tasks scheduled':'Nothing planned'}</h3>
-      {tasks.length||filter!=='All'?<button onClick={()=>{setFilter('All');save({...state,prefs:{...state.prefs,hidden:[]}})}}>Show all tasks</button>:!calendar&&<Button onClick={()=>props.open('choose')}>Add your first plan</Button>}</Card>}
-    {!calendar&&!!items.length&&<button className="add-line" onClick={()=>add(true)}><Plus size={18}/>Add a task without a time</button>}
+      {tasks.length||filter!=='All'?<button onClick={()=>{setFilter('All');save({...state,prefs:{...state.prefs,hidden:[]}})}}>Show all tasks</button>:!calendar&&<Button onClick={()=>props.open('choose')}>Add plan</Button>}</Card>}
+    {!calendar&&!!items.length&&<button className="add-line" onClick={()=>add(true)}><Plus size={18}/>Add anytime task</button>}
   </section>
 }
 const codes=[
@@ -318,7 +313,7 @@ export function Calendar({open,state,save,day,today,setDay,goto,note,children}){
   const {done,count:tasks}=total(rows)
   const recorded=rows.filter(t=>t.actual).length,planned=rows.length-recorded
   const summary=[
-    planned?(planned===1?'1 plan':planned+' plans'):'',
+    planned&&planned!==tasks?(planned===1?'1 plan':planned+' plans'):'',
     recorded?recorded+(recorded===1?' recording':' recordings'):'',
     tasks?done+'/'+tasks+' done':'',
     bills.length?bills.every(e=>e.paid[day])?'Bills paid':bills.filter(e=>!e.paid[day]).length+' unpaid':'',
@@ -349,7 +344,7 @@ export function Calendar({open,state,save,day,today,setDay,goto,note,children}){
         <h2>{(day===today?'Today, ':'')+pretty(day,day===today?{day:'numeric',month:'short'}:{weekday:'short',day:'numeric',month:'short'})}</h2>
         <Button size="sm" onClick={()=>open('choose')}><Plus size={15}/>Add</Button>
       </div>
-      <small aria-live="polite">{summary||(entries?'Journal only':'Nothing scheduled')}</small>
+      <small aria-live="polite">{summary||'Nothing scheduled'}</small>
       <div className="agenda-actions">
         <button onClick={()=>{if(state.prefs.hidden?.length)save(s=>({...s,prefs:{...s.prefs,hidden:[]}}));goto('day')}}><Clock3 size={15}/>View dial</button>
         <button onClick={note}><NotebookPen size={15}/>{entries?'Journal ('+entries+')':'Write note'}</button>

@@ -140,7 +140,7 @@ export function Filter({value,set,hidden,toggle}){
       <GlassPopupSurface popup={popup}/>
       <div data-glass-list="">
       <Tabs size="sm" className="plan-tabs" aria-label="Task status" value={value} options={['All','Remaining','Completed'].map((v,i)=>({value:v,label:['All','To do','Done'][i]}))} onValueChange={v=>{set(v);show(false)}}/>
-      <h3>Show on dial and timeline</h3>
+      <h3>Rings</h3>
       {rings.map((v,i)=><button key={v} className="filter-option" disabled={hidden.length===2&&!hidden.includes(i)} aria-pressed={!hidden.includes(i)} onClick={()=>toggle(i)}>{v}{!hidden.includes(i)&&<Check size={18}/>}</button>)}
       {hidden.length===2&&<small>Keep at least one ring visible.</small>}
       </div>
