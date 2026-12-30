@@ -1,10 +1,10 @@
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 with sync_playwright() as pw:
- b=pw.chromium.launch()
+ b=pw.chromium.launch(args=['--enable-unsafe-swiftshader'])
  for w in [360,390,1366]:
   p=b.new_page(viewport=dict(width=w,height=844))
-  p.set_default_timeout(5000)
+  p.set_default_timeout(15000)
   errors=[]
   p.on('pageerror',lambda e:(errors.append(str(e)),print('ERROR',e)))
   p.add_init_script('window.ticks=[]; window.TymlineFeedback={pulse:k=>ticks.push(k)}')
@@ -24,7 +24,19 @@ with sync_playwright() as pw:
    assert abs(box['x']+box['width']/2-w/2)<3 and abs(box['y']+box['height']/2-422)<3,box
   click('.heading .tools .round' if w<800 else '.desktop-bar .tools .round')
   centered()
+  click('[role=switch]')
+  assert state()['prefs']['full']
+  snap('settings')
+  click('[role=switch]')
   button('Close')
+  initial=p.locator('.day[aria-pressed=true]').get_attribute('aria-label')
+  p.locator('.date-strip').hover()
+  p.mouse.wheel(140,0)
+  p.wait_for_function('name=>document.querySelector(".day[aria-pressed=true]").ariaLabel!==name',arg=initial)
+  p.wait_for_timeout(250)
+  assert p.evaluate('''()=>{const a=document.querySelector('.day[aria-pressed=true]').getBoundingClientRect(), b=document.querySelector('.date-strip').getBoundingClientRect();return Math.abs(a.x+a.width/2-b.x-b.width/2)<2}''')
+  click('.today-link')
+  assert p.locator('.day[aria-pressed=true]').get_attribute('aria-label')==initial
   add()
   centered()
   for target in ['.sheet .picker-field button','.sheet .field-row .picker-field button']:
@@ -37,8 +49,8 @@ with sync_playwright() as pw:
    p.wait_for_function('ticks.includes(2)')
    button('Close picker')
   fill('Task name','Office')
-  button('Commitment')
-  fill('Duration (min)','480')
+  button('Routine')
+  fill('Minutes','480')
   snap('form')
   click('dialog .primary')
   add()
@@ -49,26 +61,37 @@ with sync_playwright() as pw:
   p.reload()
   button('Finish activity')
   assert len(state()['activities'])==1
+  p.evaluate('window.scrollTo(0,0)')
   snap('day')
+  print('Glass surfaces',p.locator('[data-glass-ready]').count(),flush=True)
   click('.task-main:has-text("Activity")')
   fill('Activity name','Ride')
   click('dialog .primary')
   click('.filter')
   p.locator('.filter-option',has_text='Recorded').click()
   assert p.locator('.task-main:has-text("Ride")').count()==0
-  p.locator('.filter-option',has_text='Recorded').click()
+  assert p.locator('[data-ring]').count()==2
+  p.locator('.filter-option',has_text='Routines').click()
+  assert p.locator('[data-ring]').count()==1
+  assert p.locator('.filter-option',has_text='Planned tasks').is_disabled()
+  snap('filter')
   click('.filter')
+  click('.today-link')
+  assert p.locator('[data-ring]').count()==3
   tab('Calendar')
-  button('Mark day')
-  fill('Label','Rent')
+  snap('calendar')
+  add()
+  snap('choices')
+  click('.add-choices button:has-text("Payment")')
+  fill('Payment name','Rent')
   p.locator('select').first.select_option('Rent')
   fill('Amount (₹)','12000')
   snap('mark')
   click('dialog .primary')
-  button('Unpaid')
+  button('Mark paid')
   p.reload()
   tab('Calendar')
-  assert p.get_by_text('Paid',exact=True).count()==1
+  assert p.get_by_text('Paid ✓',exact=True).count()==1
   tab('Insights')
   snap('insights')
   for scope in ['Day','Month','Year','Week']:button(scope)

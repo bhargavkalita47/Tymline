@@ -24,3 +24,16 @@ export function adjust(t,edge,delta){
   return {...t,time:a,len:b-a}
 }
 export const deltaAngle=(last,next)=>((next-last+2160)%1440)-720
+
+// Keep the same inner and outer edges as rings disappear.
+export function visibleLayout(hidden=[]){
+  let ids=[0,1,2].filter(i=>!hidden.includes(i))
+  if(!ids.length)ids=[1]
+  const width=(54-3*(ids.length-1))/ids.length
+  return ids.map((id,index)=>({id,width,r:152-width/2-index*(width+3)}))
+}
+export function changeRings(hidden,id){
+  const active=visibleLayout(hidden).map(row=>row.id)
+  if(active.includes(id)&&active.length===1)return [0,1,2].filter(i=>i!==id)
+  return [0,1,2].filter(i=>i===id?active.includes(id):!active.includes(i))
+}

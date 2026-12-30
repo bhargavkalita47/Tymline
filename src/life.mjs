@@ -1,5 +1,5 @@
 import {plan,shift,key,month,uid,randomColor} from './model.mjs'
-export const rings=['Commitments','Planned','Recorded']
+export const rings=['Routines','Planned tasks','Recorded activities']
 export const ring=t=>t.actual?2:t.major?0:1
 export const midnight=d=>+new Date(d+'T00:00:00')
 export const begin=()=>({id:uid(),title:'Activity',color:randomColor(),start:Date.now()})

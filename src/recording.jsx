@@ -1,3 +1,4 @@
+import {Card,Finish,GlassToggle} from './components/liquid-glass/finish'
 import {useState,useEffect} from 'react'
 import {Play,Square,Trash2,Check} from 'lucide-react'
 import {begin,finish} from './life.mjs'
@@ -62,6 +63,6 @@ export function ActivityForm({task,state,save,close,setDay}){
     {field('start','Start')}{field('end','End')}
     <small>{row.end>row.start?duration(Math.floor((row.end-row.start)/60000))+' '+Math.floor((row.end-row.start)/1000%60)+'s':'End must be after start'}</small>
     <div className="palette">{colors.map((c,i)=><button key={c} type="button" aria-label={c} style={{background:c}} onClick={()=>set({...row,color:i})}>{row.color===i&&<Check size={18}/>}</button>)}</div>
-    {del?<Confirm label="Slide to delete activity" cancel={()=>ask(false)} action={()=>commit(true)}/>:<div className="actions"><button type="button" className="danger" aria-label="Delete activity" onClick={()=>ask(true)}><Trash2 size={20}/></button><button disabled={row.end<=row.start} className="primary">Save changes</button></div>}
+    {del?<Confirm label="Slide to delete activity" cancel={()=>ask(false)} action={()=>commit(true)}/>:<div className="actions"><button type="button" className="danger" aria-label="Delete activity" onClick={()=>ask(true)}><Trash2 size={20}/></button><button disabled={row.end<=row.start} className="primary" data-glass-host="">Save changes</button></div>}
   </form>
 }

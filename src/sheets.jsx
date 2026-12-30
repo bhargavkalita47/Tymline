@@ -1,3 +1,4 @@
+import {Card,Finish,GlassToggle} from './components/liquid-glass/finish'
 import {Trends} from './stats.jsx'
 import {native,pulse,parseBackup} from './mobile.mjs'
 import {DateInput,TimeField,useOutside,Confirm} from './controls.jsx'
@@ -14,14 +15,14 @@ export function Sheet({children,close,title}){
     return ()=>{document.body.classList.remove('no-scroll');d.close()}
   },[])
   return <dialog ref={ref} onClick={e=>{if(e.target===ref.current)close()}} aria-label={title} onCancel={e=>{e.preventDefault();close()}}>
-    <div className="sheet" data-glass-host="">
-      <div className="section-title"><h2>{title}</h2><button aria-label="Close" className="round" onClick={close} data-glass-host=""><X size={20}/></button></div>
+    <div className="sheet" data-glass-host=""><Finish floating/>
+      <div className="section-title"><h2>{title}</h2><button aria-label="Close" className="round" onClick={close} data-glass-host=""><Finish/><X size={20}/></button></div>
       {children}
     </div>
   </dialog>
 }
 export function Switch({on,toggle,children}){
-  return <button type="button" className="setting" role="switch" aria-checked={!!on} onClick={()=>toggle(!on)}><span>{children}</span><i/></button>
+  return <button type="button" className="setting" role="switch" aria-checked={!!on} onClick={()=>toggle(!on)}><span>{children}</span><GlassToggle on={on}/></button>
 }
 export function Form({event,task,day,any,state,save,setDay,toast,close}){
   const [t,set]=useState(()=>task||{title:'',time:any?null:(openSlot(plan(state,day))??540),len:30,color:randomColor(),event,days:[],notes:''})
@@ -53,24 +54,24 @@ export function Form({event,task,day,any,state,save,setDay,toast,close}){
   }
   return <form noValidate onSubmit={e=>{e.preventDefault();commit()}}>
     {!event&&<div className="segment" role="group" aria-label="Schedule">
-      <button type="button" aria-pressed={t.time!==null&&!t.major} onClick={()=>patch({time,major:false})}>Time block</button>
+      <button type="button" aria-pressed={t.time!==null&&!t.major} onClick={()=>patch({time,major:false})}>Scheduled</button>
       <button type="button" aria-pressed={t.time===null} onClick={()=>patch({time:null,major:false})}>Anytime</button>
-      <button type="button" aria-pressed={!!t.major} onClick={()=>patch({time,major:true})}>Commitment</button>
+      <button type="button" aria-pressed={!!t.major} onClick={()=>patch({time,major:true})}>Routine</button>
     </div>}
-    <div className="field-row name-field"><input aria-label={event?'Event name':'Task name'} placeholder={event?'Event name':'Task name'} required autoFocus={!task} maxLength={110} value={t.title} onChange={e=>patch({title:e.target.value})}/></div>
+    <div className="field-row name-field"><input aria-label={event?'Event name':t.major?'Routine name':'Task name'} placeholder={event?'Event name':t.major?'Routine name':'Task name'} required autoFocus={!task} maxLength={110} value={t.title} onChange={e=>patch({title:e.target.value})}/></div>
     {recurring&&<div className="segment">{['one','series'].map((v,i)=><button type="button" key={v} aria-pressed={scope===v} onClick={()=>{apply(v);choose(day);ask(false)}}>{i?'This & following':'Just this day'}</button>)}</div>}
     <div className="picker-field">Date<DateInput day={from} setDay={choose} disabled={scope==='series'}/></div>
     {t.time!==null&&<><div className="field-row">
       <TimeField label="Start" value={t.time} full={state.prefs.full} onChange={n=>{remember(n);patch({time:n})}}/>
-      <label>Duration (min)<input type="text" inputMode="numeric" maxLength={4} required value={t.len} onChange={e=>patch({len:e.target.value.replace(/[^0-9]/g,'')})}/></label>
+      <label>Minutes<input type="text" inputMode="numeric" maxLength={4} required value={t.len} onChange={e=>patch({len:e.target.value.replace(/[^0-9]/g,'')})}/></label>
     </div></>}
-    {!occurrence&&<div className="days" aria-label="Repeat weekly">{[1,2,3,4,5,6,0].map(i=><button type="button" key={i} aria-label={'Repeat '+weekdays[i]} aria-pressed={days.includes(i)} onClick={()=>patch({days:days.includes(i)?days.filter(n=>n!==i):[...days,i]})}>{weekdays[i][0]}</button>)}</div>}
+    {!occurrence&&<div><small className="repeat-hint">Repeat weekly · choose days</small><div className="days" aria-label="Repeat weekly">{[1,2,3,4,5,6,0].map(i=><button type="button" key={i} aria-label={'Repeat '+weekdays[i]} aria-pressed={days.includes(i)} onClick={()=>patch({days:days.includes(i)?days.filter(n=>n!==i):[...days,i]})}>{weekdays[i].slice(0,2)}</button>)}</div></div>}
     <div className="palette">{colors.map((c,i)=><button type="button" aria-pressed={t.color===i} aria-label={['Lime','Violet','Orange','Blue','Pink','Mint','Yellow'][i]} key={c} style={{background:c}} onClick={()=>patch({color:i})}>{t.color===i&&<Check size={18}/>}</button>)}</div>
     <label>Notes<textarea placeholder="Optional details" rows={2} value={t.notes} onChange={e=>patch({notes:e.target.value})}/></label>
     {error&&<p role="alert" className="warn">{error}</p>}
     {del?<Confirm label={scope==='series'?'Remove future tasks':event?'Slide to delete event':'Slide to delete task'} cancel={()=>ask(false)} action={()=>commit(true)}/>:
     <div className="actions">{task&&<button className="danger" type="button" aria-label={event?'Delete event':'Delete task'} onClick={()=>ask(true)}><Trash2 size={20}/></button>}
-      <button className="primary" type="submit" data-glass-host="">{task?'Save changes':event?'Add event':'Add task'}</button></div>}
+      <button className="primary" type="submit" data-glass-host=""><Finish tinted/>{task?'Save changes':event?'Add event':t.major?'Add routine':'Add task'}</button></div>}
   </form>
 }
 export function Settings({state,save,close,day,today,toast}){
@@ -93,18 +94,18 @@ export function Settings({state,save,close,day,today,toast}){
   const pref=p=>save({...state,prefs:{...state.prefs,...p}})
   return <div className="settings">
     <Switch on={state.prefs.full} toggle={full=>pref({full})}>24-hour time</Switch>
-    <Switch on={state.prefs.plus} toggle={plus=>pref({plus})}>Preview monthly ad-free plan</Switch>
+    <Switch on={state.prefs.plus} toggle={plus=>pref({plus})}>Hide sample ads</Switch>
     {state.tasks.some(t=>t.starter)&&<>{ask?<Confirm label="Remove sample tasks" cancel={()=>setAsk(false)} action={()=>{
       const tasks=state.tasks.filter(t=>!t.starter)
       save({...state,tasks})
       close();toast('Starter routine removed')
     }}/>:<button className="setting" onClick={()=>setAsk(true)}>Remove sample tasks<ChevronRight size={18}/></button>}</>}
-    {native&&<Switch on={state.prefs.haptics!==false} toggle={haptics=>pref({haptics})}>Haptic feedback</Switch>}
+    {native&&<Switch on={state.prefs.haptics!==false} toggle={haptics=>pref({haptics})}>Vibrate on touch</Switch>}
     {native?.backup&&<>
-      <button className="setting" onClick={()=>native.backup(JSON.stringify(state))}>Export backup · JSON<ChevronRight size={18}/></button>
+      <button className="setting" onClick={()=>native.backup(JSON.stringify(state))}>Back up my data<ChevronRight size={18}/></button>
       {backup?<><small>Replace current data with {backup.tasks.length} tasks and events, {backup.notes.length} entries and {Object.keys(backup.sleep).length} nights?</small>
         <Confirm label="Replace data" cancel={()=>review(null)} action={()=>{save(backup);close();toast('Backup restored')}}/></>:
-        <button className="setting" onClick={()=>{warn('');native.restore()}}>Restore backup<ChevronRight size={18}/></button>}
+        <button className="setting" onClick={()=>{warn('');native.restore()}}>Restore a backup<ChevronRight size={18}/></button>}
       {error&&<small role="alert">{error}</small>}
     </>}
     <small>Stored on this device</small>
@@ -125,7 +126,7 @@ export function Sleep({state,day,save,close}){
     </div>
     {deleting?<Confirm label="Slide to remove log" cancel={()=>ask(false)} action={()=>{const sleep={...state.sleep};delete sleep[day];save({...state,sleep});close()}}/>:
       <div className="actions">{previous&&<button className="danger" type="button" onClick={()=>ask(true)}>Remove</button>}
-      <button className="primary" data-glass-host="" disabled={!diff}>{previous?'Save':'Log'} {duration(diff)}</button></div>}
+      <button className="primary" data-glass-host="" disabled={!diff}><Finish tinted/>{previous?'Save':'Log'} {duration(diff)}</button></div>}
   </form>
 }
 
@@ -143,12 +144,12 @@ export function Insights({now,day,today,state,open,setDay}){
     <span><i style={{height:(scale?nums[i]*100/Math.max(...sl,540):nums[i])+'%',background:scale?'#AD9AFF':'#61E2C4'}}/></span>
     <small>{weekdays[date(d).getDay()]}</small></button>)}</div>
   return <div className="insights">
-    <div data-glass-host="" className="metric"><h3>Last 7 days</h3><h2>{planned?done+' of '+planned+(planned===1?' task':' tasks')+' done':'No tasks planned'}</h2>{chart(stats.map(s=>s.count?s.pct:null))}</div>
-    <div data-glass-host="" className="metric"><div className="section-title"><h3>Sleep</h3><button onClick={()=>open('sleep')}><Moon size={16}/> {state.sleep[day]?'Edit sleep':'Log sleep'}</button></div>
-      <h2>{nights?<>{avg} <small>{nights===1?'1 night':'average · '+nights+' nights'}</small></>:'No sleep logged'}</h2>{chart(sl.map(m=>m||null),true)}</div>
-    <div data-glass-host="" className="metric awards"><div className="section-title"><h3>Journal</h3><span><Flame size={18}/> {streak} day streak</span></div>
-      <h2>{points} points</h2></div>
+    <Card className="metric"><h3>Last 7 days</h3><h2>{planned?done+' of '+planned+(planned===1?' task':' tasks')+' done':'No tasks planned'}</h2>{chart(stats.map(s=>s.count?s.pct:null))}</Card>
+    <Card className="metric"><div className="section-title"><h3>Sleep</h3><button onClick={()=>open('sleep')}><Moon size={16}/> {state.sleep[day]?'Edit sleep':'Log sleep'}</button></div>
+      <h2>{nights?<>{avg} <small>{nights===1?'1 night':'average · '+nights+' nights'}</small></>:'No sleep logged'}</h2>{chart(sl.map(m=>m||null),true)}</Card>
+    <Card className="metric awards"><div className="section-title"><h3>Journal</h3><span><Flame size={18}/> {streak} day streak</span></div>
+      <h2>{points} points</h2></Card>
     <Trends {...{state,day,today,now}}/>
-    {!state.prefs.plus&&<aside className="sample" data-glass-host=""><span>Ad preview</span><button onClick={()=>open('settings')}>Go ad-free</button></aside>}
+    {!state.prefs.plus&&<aside className="sample" data-glass-host=""><Finish/><span>Ad preview</span><button onClick={()=>open('settings')}>Go ad-free</button></aside>}
   </div>
 }

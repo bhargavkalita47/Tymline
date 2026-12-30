@@ -156,6 +156,10 @@ export type GlassOptics = {
 }
 
 export type GlassLayerProps = {
+  /** For static controls over a uniform parent. Skip the scene capture, retain the shader. */
+  uniformBackdrop?: boolean
+  /** Coalesce transient scrolling behind floating glass into a single repaint. */
+  settleScroll?: boolean
   /** Which glass (see glass-surface.tsx): `liquid`, `frosted`, `hybrid` or `clear`. Default: the nearest GlassSurfaceProvider's, else `liquid`. Only clear glass has a face of its own, and `tint`, `blur` and `optics` are then the face's own. */
   surface?: GlassSurface | 'clear'
   /** With the `frosted` and `clear` surfaces: how much of the material, its colour, and whether it answers what is behind it. */
@@ -548,6 +552,8 @@ export function GlassStyles() {
 }
 
 export function GlassLayer({
+  uniformBackdrop = false,
+  settleScroll = false,
   material = 'clear',
   droplet = 'none',
   tint: ownTint,
@@ -1178,7 +1184,7 @@ export function GlassLayer({
           cursorLight: o?.cursorLight ?? true,
           pointerLight: o?.pointerLight ?? true,
           // What the rim of clear glass mirrors: the page around it. Tinted glass mirrors nothing.
-          reflection: !clear ? undefined : {
+          reflection: !clear || uniformBackdrop ? undefined : {
             height: sh,
             live,
             paint: (around, reach) => {
@@ -1199,6 +1205,12 @@ export function GlassLayer({
                   const fill = rgbCss(surface)
                   const recoloured = fill !== page.fill
                   page.fill = fill
+                  if (uniformBackdrop) {
+                    if (held && !recoloured) return 'same'
+                    back.fillStyle = fill
+                    back.fillRect(-padX, -padTop, w + 2 * padX + spare, h + padTop + padBottom)
+                    return true
+                  }
                   const root = (backdrop ? host.closest(backdrop) : null) ?? document.body
                   const r = host.getBoundingClientRect()
                   const lx = r.left + (r.width - w) / 2
@@ -1496,8 +1508,19 @@ export function GlassLayer({
     // scrolls under the glass is read as the page behind still glass is, and one that scrolls
     // elsewhere on the page is nothing to the glass: it draws nothing. (What the rim mirrors of a
     // box that scrolls beside it is the engine's to take again: see `around` on GlassView.)
+    let scrollTimer: number | undefined
     const onScroll = (e: Event) => {
       const box = e.target instanceof Element ? e.target : null
+      if (settleScroll) {
+        if (box && !box.contains(host)) return
+        clearTimeout(scrollTimer)
+        scrollTimer = window.setTimeout(() => {
+          page.stale = true
+          view.repaint = true
+          engine.wake()
+        }, 90)
+        return
+      }
       if (!box) page.scrolled = true
       else if (box.contains(host)) page.stale = true
       else {
@@ -1508,7 +1531,7 @@ export function GlassLayer({
       view.repaint = true
       engine.wake()
     }
-    if (clear) addEventListener('scroll', onScroll, { passive: true, capture: true })
+    if (clear && !uniformBackdrop) addEventListener('scroll', onScroll, { passive: true, capture: true })
     // What this glass needs of the shader (see `parts` on GlassView).
     const parts: GlassPart[] = []
     if (clear) {
@@ -1544,6 +1567,7 @@ export function GlassLayer({
       ro.disconnect()
       host.removeEventListener('glass-measure', dirty)
       mo.disconnect()
+      clearTimeout(scrollTimer)
       removeEventListener('scroll', onScroll, { capture: true })
       target.removeEventListener('pointerdown', onDown)
       target.removeEventListener('pointerup', onUp)
@@ -1560,7 +1584,7 @@ export function GlassLayer({
       nodRef.current = null
       unlit()
     }
-  }, [material, backdrop, live, roomX, roomY, fixedWidth, except, trigger, disabled, swell, flash, pull])
+  }, [uniformBackdrop, settleScroll, material, backdrop, live, roomX, roomY, fixedWidth, except, trigger, disabled, swell, flash, pull])
 
   return (
     <>

@@ -1,3 +1,4 @@
+import {Card,Finish,GlassToggle} from './components/liquid-glass/finish'
 import {GlassSearch} from './components/liquid-glass/fast'
 import {useOutside,Confirm} from './controls.jsx'
 import {useState,useLayoutEffect,useRef} from 'react'
@@ -98,7 +99,7 @@ export function Editor({base,update,close,remove,persisted}){
     <header className="section-title">
       <button onClick={close}><ChevronLeft size={20}/>Journal</button>
       <small>{!persisted?'Storage unavailable':hasText(note)?'Saved on device':'Draft'}</small>
-      <button className="round" aria-label="Delete entry" onClick={()=>ask(!confirm)} data-glass-host=""><Trash2 size={18}/></button>
+      <button className="round" aria-label="Delete entry" onClick={()=>ask(!confirm)} data-glass-host=""><Finish/><Trash2 size={18}/></button>
     </header>
     {confirm&&<Confirm label="Slide to delete entry" cancel={()=>ask(false)} action={()=>remove(note)}/>}
     <DateInput day={note.day} setDay={day=>patch({day})}><CalendarDays size={16}/>{pretty(note.day)}<ChevronDown size={16}/></DateInput>
@@ -108,7 +109,7 @@ export function Editor({base,update,close,remove,persisted}){
         focus={()=>{select(i);if(active!==i)toggle(false)}} menu={()=>{select(i);toggle(active!==i||!menu)}}/>)}
       <button className="add-line" onClick={()=>insert('text','',blocks.length-1)}><Plus size={17}/>Add block</button>
     </div>
-    <div className="journal-tools" data-glass-host="">
+    <div className="journal-tools" data-glass-host=""><Finish floating/>
       {menu&&<div className="block-menu">
         <div className="section-title"><b>Block {active+1}</b><button onClick={()=>toggle(false)}>Close</button></div>
         <div className="format-grid">{Object.entries(formats).map(([id,[Icon,name]])=><button key={id} aria-pressed={blocks[active].kind===id} onClick={()=>format(id)}><Icon size={18}/>{name}</button>)}</div>
@@ -131,7 +132,7 @@ export function Journal({rewards,notes,day,open,setDay}){
     return {value:n.id,label:n.title.trim()||body,description:pretty(n.day),keywords:[body]}
   })
   const selected=filtered.filter(n=>n.day===day),other=filtered.filter(n=>n.day!==day)
-  const preview=n=><button className="note-card" key={n.id} onClick={() =>{setDay(n.day);open(n)}} data-glass-host="">
+  const preview=n=><button className="note-card" key={n.id} onClick={() =>{setDay(n.day);open(n)}} data-glass-host=""><Finish/>
     <small>{pretty(n.day,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</small>
     {n.title.trim()&&<h3>{n.title}</h3>}<p>{n.blocks.map(b=>b.text).filter(Boolean).join(' · ')}</p></button>
   return <div className="journal">
@@ -139,7 +140,7 @@ export function Journal({rewards,notes,day,open,setDay}){
     <GlassSearch className="journal-search" label="Search entries" placeholder="Search entries" surface="hybrid"
       layers={[{value:'entries',label:'Journal',icon:<BookOpen/>,items:results}]}
       onAction={item=>{const n=notes.find(n=>n.id===item.value);if(n){setDay(n.day);open(n)}}}/>
-    {selected.length?<h2>Entries</h2>:<button className="write-entry" data-glass-host="" onClick={()=>open(emptyNote(day))}><NotebookPen size={19}/>New entry</button>}
+    {selected.length?<h2>Entries</h2>:<button className="write-entry" data-glass-host="" onClick={()=>open(emptyNote(day))}><Finish/><NotebookPen size={19}/>New entry</button>}
     <div className="entries">{selected.map(preview)}</div>
     {!!other.length&&<><h2>Other dates</h2><div className="entries">{other.map(preview)}</div></>}
   </div>

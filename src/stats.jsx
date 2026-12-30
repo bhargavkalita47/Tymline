@@ -1,3 +1,4 @@
+import {Card,Finish,GlassToggle} from './components/liquid-glass/finish'
 import {useMemo,useState} from 'react'
 import {report,rings,amount} from './life.mjs'
 import {colors,pretty,duration,shift,month} from './model.mjs'
@@ -11,7 +12,7 @@ export function Trends({state,day,today,now}){
   const bills=(name,rows)=><div className="life-line">{name} · {rows.length}<span>{amount(rows.reduce((sum,b)=>sum+Number((b.paid?b.paid.amount:b.e.amount)||0),0))}{rows.some(b=>!(b.paid?b.paid.amount:b.e.amount))?' + unspecified':''}</span></div>
   const bar=(title,n,color,max)=><div style={{'--tone':color}}><div className="life-line"><span>{title}</span>{fmt(n)}</div><div className="measure"><i style={{width:100*n/Math.max(max,1)+'%'}}/></div></div>
   const max=Math.max(r.planned,r.actual)
-  return <div className="metric trends" data-glass-host="">
+  return <Card className="metric trends">
     <div className="segment">{['Day','Week','Month','Year'].map(v=><button key={v} aria-pressed={v===period} onClick={()=>choose(v)}>{v}</button>)}</div>
     <h3>{pretty(r.first,{month:'short',day:'numeric'})}{r.first!==r.last?' – '+pretty(r.last,{month:'short',day:'numeric',year:'numeric'}):''}</h3>
     {bar('Planned',r.planned,'var(--accent)',max)}
@@ -29,5 +30,5 @@ export function Trends({state,day,today,now}){
     <p>{r.count?Math.round(100*r.done/r.count)+'% completed · ':''}{r.entries}/{r.days} days journaled</p>
     {!!r.nights&&<p>{fmt(r.avg)} average sleep{r.variation!==null?' · '+fmt(r.variation)+' average wake-time change':''}</p>}
     {!!(r.paid.length+r.upcoming.length+r.late.length)&&<>{bills('Upcoming',r.upcoming)}{bills('Paid',r.paid)}{bills('Overdue',r.late)}</>}
-  </div>
+  </Card>
 }
