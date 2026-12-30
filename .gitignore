@@ -9,3 +9,6 @@ build/
 .dev.vars*
 *.apk
 .DS_Store
+signing/
+*.p12
+*-password.txt

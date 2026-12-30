@@ -1,3 +1,4 @@
+import {pulse} from './mobile.mjs'
 import {GlassCard} from './components/liquid-glass/glass-card'
 import {GlassLayer} from './components/liquid-glass/glass-layer'
 import {point,sector,adjust,deltaAngle} from './dial.mjs'
@@ -72,6 +73,7 @@ export function Dial({tasks,day,today,now,state,edit,save}){
     e.preventDefault()
     svg.current.setPointerCapture(e.pointerId)
     drag.current={t,edge,id:e.pointerId,last:angle(e,svg.current),delta:0,x:e.clientX,y:e.clientY}
+    pulse(2)
     select(t.id)
   }
   function move(e){
@@ -81,7 +83,9 @@ export function Dial({tasks,day,today,now,state,edit,save}){
     const next=angle(e,svg.current)
     d.delta+=deltaAngle(d.last,next)
     d.last=next
+    const prev=d.pending||d.t
     d.pending=adjust(d.t,d.edge,d.delta)
+    if(prev.time!==d.pending.time||prev.len!==d.pending.len)pulse(2)
     preview(d.pending)
   }
   function finish(e){
@@ -89,7 +93,7 @@ export function Dial({tasks,day,today,now,state,edit,save}){
     if(!d||d.id!==e.pointerId)return
     drag.current=null
     preview(null)
-    if(e.type==='pointerup'&&d.pending)commit(d.t,d.pending)
+    if(e.type==='pointerup'&&d.pending){commit(d.t,d.pending);pulse(1)}
   }
   const DayIcon=time<360||time>=1140?Moon:time<600?Sunrise:time>990?Sunset:Sun
   return <div className="dial-area">

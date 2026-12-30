@@ -1,3 +1,4 @@
+import {native,pulse,parseBackup} from './mobile.mjs'
 import {GlassCard} from './components/liquid-glass/glass-card'
 import {GlassLayer} from './components/liquid-glass/glass-layer'
 import {DateInput,TimeField,useOutside,Confirm} from './controls.jsx'
@@ -33,13 +34,15 @@ export function Form({event,task,day,any,state,save,setDay,toast,close}){
   const recurring=task?.days.length>0
   const occurrence=recurring&&scope==='one'
   const days=occurrence?[]:t.days
+  function invalid(message){pulse(3);report(message)}
   function commit(remove=false){
     if(!remove){
-      if(!t.title.trim())return report(event?'Enter an event name.':'Enter a task name.')
-      if(!from)return report('Pick a date.')
-      if(t.time!==null&&(!Number.isFinite(t.time)||!Number.isInteger(+t.len)||t.len<5||t.time+Number(t.len)>1440))return report('Use a block of at least 5 minutes ending by midnight.')
+      if(!t.title.trim())return invalid(event?'Enter an event name.':'Enter a task name.')
+      if(!from)return invalid('Pick a date.')
+      if(t.time!==null&&(!Number.isFinite(t.time)||!Number.isInteger(+t.len)||t.len<5||t.time+Number(t.len)>1440))return invalid('Use a block of at least 5 minutes ending by midnight.')
     }
     const next=remove?null:{event,title:t.title.trim(),from,days,time:t.time,len:Number(t.len)||30,color:t.color,notes:t.notes}
+    pulse(1)
     save(change(state,day,task,next,scope))
     if(next) {
       let target=from
@@ -72,6 +75,20 @@ export function Form({event,task,day,any,state,save,setDay,toast,close}){
 export function Settings({state,save,close,day,today,toast}){
   const [ask,setAsk]=useState(false)
   useOutside(ask,'.confirm',()=>setAsk(false))
+  const [backup,review]=useState(null)
+  const [error,warn]=useState('')
+  useOutside(!!backup,'.confirm',()=>review(null))
+  useEffect(()=>{
+    if(!native?.restore)return
+    window.receiveBackup=value=>{
+      try{
+        const bytes=Uint8Array.from(atob(value),c=>c.charCodeAt(0))
+        review(parseBackup(new TextDecoder().decode(bytes)))
+        warn('')
+      }catch{pulse(3);warn('Invalid Tymline backup')}
+    }
+    return ()=>{delete window.receiveBackup}
+  },[])
   const pref=p=>save({...state,prefs:{...state.prefs,...p}})
   return <div className="settings">
     <Switch on={state.prefs.full} toggle={full=>pref({full})}>24-hour time</Switch>
@@ -81,6 +98,14 @@ export function Settings({state,save,close,day,today,toast}){
       save({...state,tasks})
       close();toast('Starter routine removed')
     }}/>:<button className="setting" onClick={()=>setAsk(true)}>Remove sample tasks<ChevronRight size={18}/></button>}</>}
+    {native&&<Switch on={state.prefs.haptics!==false} toggle={haptics=>pref({haptics})}>Haptic feedback</Switch>}
+    {native?.backup&&<>
+      <button className="setting" onClick={()=>native.backup(JSON.stringify(state))}>Export backup · JSON<ChevronRight size={18}/></button>
+      {backup?<><small>Replace current data with {backup.tasks.length} tasks and events, {backup.notes.length} entries and {Object.keys(backup.sleep).length} nights?</small>
+        <Confirm label="Replace data" cancel={()=>review(null)} action={()=>{save(backup);close();toast('Backup restored')}}/></>:
+        <button className="setting" onClick={()=>{warn('');native.restore()}}>Restore backup<ChevronRight size={18}/></button>}
+      {error&&<small role="alert">{error}</small>}
+    </>}
     <small>Stored on this device</small>
   </div>
 }
@@ -91,7 +116,7 @@ export function Sleep({state,day,save,close}){
   const previous=state.sleep[day]
   const [bed,setBed]=useState(previous?.bed||'23:00'),[wake,setWake]=useState(previous?.wake||'07:00')
   const diff=(minutes(wake)-minutes(bed)+1440)%1440
-  return <form noValidate onSubmit={e=>{e.preventDefault();save({...state,sleep:{...state.sleep,[day]:{bed,wake,diff}}});close()}}>
+  return <form noValidate onSubmit={e=>{e.preventDefault();pulse(1);save({...state,sleep:{...state.sleep,[day]:{bed,wake,diff}}});close()}}>
     <p>Wake-up date · {pretty(day)}</p>
     <div className="field-row">
       <TimeField label="Fell asleep" value={minutes(bed)} full={state.prefs.full} onChange={v=>setBed(hhmm(v))}/>

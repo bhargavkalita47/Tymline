@@ -1,3 +1,4 @@
+import {native,feedback,pulse} from './mobile.mjs'
 import {GlassLayer} from './components/liquid-glass/glass-layer'
 import {dismissTop} from './controls.jsx'
 import {useEffect,useRef,useState} from 'react'
@@ -15,7 +16,7 @@ const items=nav.map(([value,label,Icon])=>({value,label,icon:<Icon strokeWidth={
 const titles={settings:'Settings',new:'New task',edit:'Edit task',event:'New event',sleep:'Sleep log'}
 function load(){
   try{
-    const json=localStorage.getItem(storageKey)
+    const json=native?.read?.()??localStorage.getItem(storageKey)
     return {data:json?JSON.parse(json):start(),persisted:true}
   }catch{return {data:start(),persisted:false}}
 }
@@ -38,19 +39,24 @@ function App(){
   const toast=text=>{clearTimeout(notice.current);say(text);notice.current=setTimeout(()=>say(''),2100)}
   const show=(type,id,any)=>setSheet({type,id,any})
   const close=()=>setSheet(null)
-  const goto=value=>{setTab(value);close();window.scrollTo(0,0)}
+  const goto=value=>{if(tab!==value)pulse(2);setTab(value);close();window.scrollTo(0,0)}
   const add=any=>show('new',null,any)
   const edit=t=>show('edit',t.id)
   const entry=n=>{open(n);window.scrollTo(0,0)}
   const mark=(t,done)=>{
     if(t.event||done===t.done)return
     save(record(state,day,t.id,done?(t.goal??1):0))
-    window.TymlineFeedback?.pulse(done?1:0)
+    pulse(done?1:0)
   }
   const finish=()=>{open(null);window.scrollTo(0,0)}
   useEffect(()=>{
+    feedback(state.prefs.haptics!==false)
     if(!initial.persisted)return
-    try{localStorage.setItem(storageKey,JSON.stringify(state));stored(true)}catch{stored(false)}
+    const json=JSON.stringify(state)
+    let ok=false
+    try{if(native?.store){native.store(json);ok=true}}catch{}
+    try{localStorage.setItem(storageKey,json);ok=true}catch{}
+    stored(ok)
   },[state])
   useEffect(()=>{
     const refresh=()=>tick(new Date())
