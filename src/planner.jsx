@@ -1,3 +1,4 @@
+import {GlassCard} from './components/liquid-glass/glass-card'
 import {GlassLayer} from './components/liquid-glass/glass-layer'
 import {point,sector,adjust,deltaAngle} from './dial.mjs'
 import {useState,useRef,useEffect,useLayoutEffect} from 'react'
@@ -180,7 +181,7 @@ function TaskRow({t,mark,edit,full}){
       onPointerUp={pointerUp} onPointerCancel={()=>{ref.current=null;setOffset(0)}}
       onClickCapture={e=>{if(Date.now()<click.current){e.preventDefault();e.stopPropagation()}}}>
       {offset!==0&&<span className="swipe-bg">{offset>0?<><Check size={17}/>Done</>:<><Undo2 size={17}/>Undo</>}</span>}
-      <div className="task-card" style={{transform:'translateX('+offset+'px)',transition:offset?'none':undefined}} data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/>
+      <GlassCard surface="frosted" className="task-card" style={{transform:'translateX('+offset+'px)',transition:offset?'none':undefined}}>
         <button className="task-main" onClick={()=>edit(t)}><i className="color-bar"/>
           <span><strong>{t.title}</strong>
           {meta&&<small>{meta}</small>}</span>
@@ -188,7 +189,7 @@ function TaskRow({t,mark,edit,full}){
         {!t.event&&<button className="tick" onClick={()=>mark(t,!t.done)} aria-label={(t.done?'Mark undone: ':'Mark done: ')+t.title} aria-pressed={t.done}>
           <span>{t.done&&<Check size={16} strokeWidth={3}/>}</span>
         </button>}
-      </div>
+      </GlassCard>
     </div>
   </div>
 }
@@ -211,7 +212,7 @@ export function Timeline(props){
 export function Calendar({state,save,day,today,setDay,goto,note,children,addEvent,add}){
   const start=monday(day.slice(0,8)+'01')
   return <div className="columns calendar">
-    <section className="calendar-box" data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/>
+    <GlassCard surface="frosted" className="calendar-box">
       <div className="section-title">
         <DateInput day={day} setDay={setDay}><h2>{pretty(day,{month:'long',year:'numeric'})}</h2><ChevronDown size={17}/></DateInput>
         <div className="row"><button aria-label="Previous month" className="round" onClick={()=>setDay(month(day,-1))} data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/><ChevronLeft/></button>
@@ -231,6 +232,6 @@ export function Calendar({state,save,day,today,setDay,goto,note,children,addEven
       <button onClick={note}><NotebookPen size={17}/> Journal</button></div>
       <div className="calendar-actions"><button data-glass-host="" onClick={()=>add(false)}><GlassLayer surface="hybrid" swell={false}/><Plus size={16}/> Task</button>
         <button data-glass-host="" onClick={addEvent}><GlassLayer surface="hybrid" swell={false}/><Plus size={16}/> Event</button></div>
-    </section>{children}
+    </GlassCard>{children}
   </div>
 }

@@ -96,7 +96,7 @@ main{padding-top:28px;animation:appear .25s ease-out}
 .add-line{width:100%;justify-content:flex-start;color:var(--muted);font-size:14px;padding:16px 5px;min-height:44px}
 .empty,.blank-entry{display:flex;align-items:center;flex-direction:column;justify-content:center;gap:12px;min-height:220px;color:var(--muted);border-radius:22px;background:var(--panel);width:100%}
 .empty button,.section-title>button,.add-line:hover,.settings h3{color:var(--lime)}
-.calendar-box,.insights section,.note-card,.search{background:var(--panel);border-radius:25px;padding:23px}
+.calendar-box,.insights .metric,.note-card,.search{background:var(--panel);border-radius:25px;padding:23px}
 .calendar-box .round{background:var(--rise);height:38px;min-width:38px}
 .calendar-box .round svg{width:18px}
 .grid-month{display:grid;grid-template-columns:repeat(7,1fr);row-gap:3px;text-align:center;margin:23px -5px 15px}
@@ -121,7 +121,7 @@ dialog[open]{animation:rise .22s ease-out}
 .sheet p{font-size:14px;color:var(--muted);line-height:1.55;white-space:pre-line;overflow-wrap:anywhere}
 .sheet form{display:flex;flex-direction:column;gap:14px}
 .sheet label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted);flex:1;min-width:0}
-.sheet input,.sheet textarea{width:100%;min-width:0;background:#282932;color:var(--ink);font-size:16px;min-height:47px;padding:10px 12px;border-radius:13px}
+.sheet input:not([type=range]),.sheet textarea{width:100%;min-width:0;background:#282932;color:var(--ink);font-size:16px;min-height:47px;padding:10px 12px;border-radius:13px}
 .sheet textarea{resize:vertical}
 .sheet .name-field input{font-weight:600;font-size:18px}
 .name-field .task-icon{height:48px;width:48px}
@@ -178,7 +178,6 @@ dialog[open]{animation:rise .22s ease-out}
 .journal .section-title button{font-size:14px}
 .journal>h2{margin:24px 0 16px}
 .search{display:flex;align-items:center;gap:10px;padding:14px 18px;border-radius:15px;color:var(--muted)}
-.search input{font-size:16px;width:100%;outline:none;color:white}
 .entries{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
 .note-card{display:block;text-align:left;align-content:start;overflow-wrap:anywhere}
 .note-card h3{margin:14px 0 6px;font-size:20px}
@@ -265,7 +264,7 @@ dialog[open]{animation:rise .22s ease-out}
  .dock [role=tab] span:first-child{width:22px;height:22px}
  .fab{display:flex;position:fixed;bottom:calc(18px + var(--safe));right:max(14px,50% - 229px);width:60px;height:60px;z-index:6;box-shadow:0 3px 18px #0004}
  .timer-banner,.toast{bottom:calc(93px + var(--safe))}
- .calendar-box,.insights section{padding:18px;border-radius:22px}
+ .calendar-box,.insights .metric{padding:18px;border-radius:22px}
  .grid-month{margin:18px -7px 10px}
  .grid-month button{font-size:15px}
  .day-chosen{margin-top:9px}
@@ -356,19 +355,6 @@ dialog.picker{inset:0;margin:auto;width:min(370px,calc(100% - 28px));max-height:
 .picker .round{color:var(--ink);height:38px;min-width:38px}
 .picker .primary,.pick-today{width:100%;min-height:46px;border-radius:16px;font-weight:620}
 .pick-today{background:#c2f96b14;color:var(--lime)}
-.month-nav,.month-options,.time-wheels{display:grid;align-items:center;grid-template-columns:44px 1fr 44px;border-radius:16px}
-.month-nav button,.month-options button,.period button{min-height:44px;gap:6px;font-weight:570;border-radius:14px}
-.month-options{grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}
-.picker .grid-month{margin:18px -3px 14px;row-gap:2px}
-.picker .grid-month button{padding:0;border-radius:50%;min-height:35px}
-.picker .grid-month button[aria-pressed=true],.month-options [aria-pressed=true],.period [aria-pressed=true]{background:var(--lime);color:var(--bg);opacity:1}
-.time-wheels{display:flex;justify-content:center;gap:8px;margin:0 0 20px;font-size:26px;font-variant-numeric:tabular-nums}
-.picker-wheel{flex:1;max-width:110px;height:220px;padding-block:88px;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;user-select:none;mask-image:linear-gradient(transparent,black 32% 68%,transparent)}
-.picker-wheel::-webkit-scrollbar{display:none}
-.picker-wheel div{display:grid;place-items:center;height:44px;scroll-snap-align:center;cursor:pointer;color:#b5b7c1;border-radius:14px}
-.picker-wheel .chosen{color:var(--lime);background:#c2f96b14;font-weight:650}
-.period{display:grid;gap:4px;padding:4px;font-size:15px;margin-left:4px;border-radius:18px}
-.period button{min-width:53px}
 .filter-option{display:flex;justify-content:space-between;width:100%;padding:14px;border-radius:14px}
 .filter-option[aria-pressed=true]{background:#c2f96b14;color:var(--lime)}
 @media(hover:hover){.filter-option:hover,.picker .grid-month button:not([aria-pressed=true]):hover,.month-options button:not([aria-pressed=true]):hover{background:#ffffff10}}
@@ -419,19 +405,17 @@ dialog.picker{inset:0;margin:auto;width:min(370px,calc(100% - 28px));max-height:
 .editor header{margin-bottom:30px}
 .editor header>button:first-child{margin-left:-6px}
 .editor .note-title{letter-spacing:-.04em}
-.insights section>h3,.insights section>.section-title{min-height:28px;display:flex;align-items:center}
-.insights section>h2{font-size:clamp(23px,2.25vw,30px);margin:8px 0 0;letter-spacing:-.045em}
-.insights section h3{letter-spacing:-.014em;color:#b6b7c2}
+.insights .metric>h3,.insights .metric>.section-title{min-height:28px;display:flex;align-items:center}
+.insights .metric>h2{font-size:clamp(23px,2.25vw,30px);margin:8px 0 0;letter-spacing:-.045em}
+.insights .metric h3{letter-spacing:-.014em;color:#b6b7c2}
 .insights h2 small{font-size:13px;margin-left:4px}
 .chart button{gap:7px;min-width:0}
 .chart small{white-space:nowrap}
 .sheet>.section-title,.picker .section-title{margin-bottom:17px}
 .sheet label,.picker-field{gap:7px;font-weight:520;color:#bdbec8}
-.sheet input,.sheet textarea,.picker-value{font-weight:460;letter-spacing:-.015em}
+.sheet input:not([type=range]),.sheet textarea,.picker-value{font-weight:460;letter-spacing:-.015em}
 .sheet .name-field input{font-size:18px;font-weight:600}
 .sheet form{gap:16px}
-.time-wheels b{font-weight:500;padding-bottom:5px}
-.picker-wheel div{font-variant-numeric:tabular-nums;line-height:1.1}
 @media(min-width:801px){
  main{padding-top:20px}
  .heading.with-week{margin-bottom:36px}
@@ -455,4 +439,30 @@ dialog.picker{inset:0;margin:auto;width:min(370px,calc(100% - 28px));max-height:
  .journal .section-title h2{font-size:19px}
  .sheet .round,.picker .round{margin-right:-3px}
  .dock [role=tab]{gap:3px}
+}
+html,body{overflow-x:clip}
+.app,.editor,.insights .metric,.timeline,.journal{min-width:0}
+.insights .metric{overflow:visible}
+.reel-frame{display:flex;justify-content:center;align-items:center;margin:2px auto 19px}
+.reel-frame [data-reel]{min-width:58px}
+.reel-frame [data-reel-window]{color:var(--lime)}
+.pick-today{margin-top:10px}
+.timeline .filter{height:38px}
+.filter-menu{width:min(235px,90vw);color:var(--ink)}
+.filter-menu [data-glass-list]{gap:5px}
+.filter-menu .filter-option{justify-content:space-between;padding:0 12px;min-height:43px}
+.journal-search{width:100%;margin:2px 0 24px}
+.journal-search input{font-size:16px}
+.write-entry{width:100%;height:64px;gap:10px;color:var(--lime);border-radius:20px;background:var(--panel)}
+.confirm{width:100%;gap:10px}
+.confirm>[data-glass-host]{flex:1;min-width:0}
+.confirm>button{flex:none;width:44px;height:44px;padding:0;border-radius:50%}
+.insights .metric>.chart{margin-top:22px}
+.sheet,.picker-body{overflow:clip}
+@media(max-width:800px){
+ .app:after{height:calc(106px + var(--safe));background:linear-gradient(transparent,var(--bg) 85%)}
+ .insights .metric{padding:19px 18px 21px}
+ .insights .chart span{height:93px}
+ .insights .chart button{gap:6px}
+ .journal .write-entry{justify-content:flex-start;padding-inline:18px}
 }

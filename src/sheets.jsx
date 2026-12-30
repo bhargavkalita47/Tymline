@@ -1,5 +1,6 @@
+import {GlassCard} from './components/liquid-glass/glass-card'
 import {GlassLayer} from './components/liquid-glass/glass-layer'
-import {DateInput,TimeField,useOutside} from './controls.jsx'
+import {DateInput,TimeField,useOutside,Confirm} from './controls.jsx'
 import {useEffect,useRef,useState} from 'react'
 import {Check,Trash2,ChevronRight,X,Flame,Moon} from 'lucide-react'
 import {colors,hhmm,minutes,plan,total,change,pretty,date,range,shift,duration,journalStats,openSlot,weekdays} from './model.mjs'
@@ -63,7 +64,7 @@ export function Form({event,task,day,any,state,save,setDay,toast,close}){
     <div className="palette">{colors.map((c,i)=><button type="button" aria-pressed={t.color===i} aria-label={['Lime','Violet','Orange','Blue','Pink','Mint','Yellow'][i]} key={c} style={{background:c}} onClick={()=>patch({color:i})}>{t.color===i&&<Check size={18}/>}</button>)}</div>
     <label>Notes<textarea placeholder="Optional details" rows={2} value={t.notes} onChange={e=>patch({notes:e.target.value})}/></label>
     {error&&<p role="alert" className="warn">{error}</p>}
-    {del?<div className="confirm"><span>{scope==='series'?'Remove from this day onward?':event?'Remove this event?':'Remove this task?'}</span><button type="button" onClick={()=>ask(false)}>Cancel</button><button type="button" className="danger" onClick={()=>commit(true)}>Remove</button></div>:
+    {del?<Confirm label={scope==='series'?'Remove future tasks':event?'Slide to delete event':'Slide to delete task'} cancel={()=>ask(false)} action={()=>commit(true)}/>:
     <div className="actions">{task&&<button className="danger" type="button" aria-label={event?'Delete event':'Delete task'} onClick={()=>ask(true)}><Trash2 size={20}/></button>}
       <button className="primary" type="submit" data-glass-host=""><GlassLayer material="tinted" swell={false} flash={0.14}/>{task?'Save changes':event?'Add event':'Add task'}</button></div>}
   </form>
@@ -75,16 +76,18 @@ export function Settings({state,save,close,day,today,toast}){
   return <div className="settings">
     <Switch on={state.prefs.full} toggle={full=>pref({full})}>24-hour time</Switch>
     <Switch on={state.prefs.plus} toggle={plus=>pref({plus})}>Preview monthly ad-free plan</Switch>
-    {state.tasks.some(t=>t.starter)&&<>{ask?<div className="confirm"><span>Remove the sample tasks, including completed items?</span><button onClick={()=>setAsk(false)}>Cancel</button><button className="danger" onClick={()=>{
+    {state.tasks.some(t=>t.starter)&&<>{ask?<Confirm label="Remove sample tasks" cancel={()=>setAsk(false)} action={()=>{
       const tasks=state.tasks.filter(t=>!t.starter)
       save({...state,tasks})
       close();toast('Starter routine removed')
-    }}>Remove</button></div>:<button className="setting" onClick={()=>setAsk(true)}>Remove sample tasks<ChevronRight size={18}/></button>}</>}
+    }}/>:<button className="setting" onClick={()=>setAsk(true)}>Remove sample tasks<ChevronRight size={18}/></button>}</>}
     <small>Stored on this device</small>
   </div>
 }
 
 export function Sleep({state,day,save,close}){
+  const [deleting,ask]=useState(false)
+  useOutside(deleting,'.confirm',()=>ask(false))
   const previous=state.sleep[day]
   const [bed,setBed]=useState(previous?.bed||'23:00'),[wake,setWake]=useState(previous?.wake||'07:00')
   const diff=(minutes(wake)-minutes(bed)+1440)%1440
@@ -94,8 +97,9 @@ export function Sleep({state,day,save,close}){
       <TimeField label="Fell asleep" value={minutes(bed)} full={state.prefs.full} onChange={v=>setBed(hhmm(v))}/>
       <TimeField label="Woke up" value={minutes(wake)} full={state.prefs.full} onChange={v=>setWake(hhmm(v))}/>
     </div>
-    <div className="actions">{previous&&<button className="danger" type="button" onClick={()=>{const sleep={...state.sleep};delete sleep[day];save({...state,sleep});close()}}>Remove</button>}
-    <button className="primary" disabled={!diff}>Log {duration(diff)}</button></div>
+    {deleting?<Confirm label="Slide to remove log" cancel={()=>ask(false)} action={()=>{const sleep={...state.sleep};delete sleep[day];save({...state,sleep});close()}}/>:
+      <div className="actions">{previous&&<button className="danger" type="button" onClick={()=>ask(true)}>Remove</button>}
+      <button className="primary" data-glass-host="" disabled={!diff}><GlassLayer material="tinted" swell={false}/>{previous?'Save':'Log'} {duration(diff)}</button></div>}
   </form>
 }
 
@@ -113,11 +117,11 @@ export function Insights({day,today,state,open,setDay}){
     <span><i style={{height:(scale?nums[i]*100/Math.max(...sl,540):nums[i])+'%',background:scale?'#AD9AFF':'#61E2C4'}}/></span>
     <small>{weekdays[date(d).getDay()]}</small></button>)}</div>
   return <div className="insights">
-    <section data-glass-host=""><GlassLayer surface="hybrid" swell={false}/><h3>Last 7 days</h3><h2>{done} of {planned} tasks done</h2>{chart(stats.map(s=>s.count?s.pct:null))}</section>
-    <section data-glass-host=""><GlassLayer surface="hybrid" swell={false}/><div className="section-title"><h3>Sleep</h3><button onClick={()=>open('sleep')}><Moon size={16}/> {state.sleep[day]?'Edit sleep':'Log sleep'}</button></div>
-      <h2>{avg} <small>average · {nights} nights</small></h2>{chart(sl.map(m=>m||null),true)}</section>
-    <section className="awards" data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/><div className="section-title"><h3>Journal</h3><span><Flame size={18}/> {streak} day streak</span></div>
-      <h2>{points} points</h2></section>
+    <GlassCard surface="frosted" className="metric"><h3>Last 7 days</h3><h2>{done} of {planned} tasks done</h2>{chart(stats.map(s=>s.count?s.pct:null))}</GlassCard>
+    <GlassCard surface="frosted" className="metric"><div className="section-title"><h3>Sleep</h3><button onClick={()=>open('sleep')}><Moon size={16}/> {state.sleep[day]?'Edit sleep':'Log sleep'}</button></div>
+      <h2>{avg} <small>average · {nights} {nights===1?'night':'nights'}</small></h2>{chart(sl.map(m=>m||null),true)}</GlassCard>
+    <GlassCard surface="frosted" className="metric awards"><div className="section-title"><h3>Journal</h3><span><Flame size={18}/> {streak} day streak</span></div>
+      <h2>{points} points</h2></GlassCard>
     {!state.prefs.plus&&<aside className="sample" data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/><span>Ad preview</span><button onClick={()=>open('settings')}>Go ad-free</button></aside>}
   </div>
 }

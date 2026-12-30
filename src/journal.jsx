@@ -1,5 +1,6 @@
+import {GlassSearch} from './components/liquid-glass/glass-search'
 import {GlassLayer} from './components/liquid-glass/glass-layer'
-import {useOutside} from './controls.jsx'
+import {useOutside,Confirm} from './controls.jsx'
 import {useState,useLayoutEffect,useRef} from 'react'
 import {ChevronLeft,ChevronDown,Check,Trash2,ArrowUp,ArrowDown,Type,Heading2,Quote,List,SquareCheckBig,Plus,NotebookPen,Search,Minus,CalendarDays,Copy,Ellipsis,BookOpen} from 'lucide-react'
 import {blank,hasText,emptyNote,pretty,uid} from './model.mjs'
@@ -100,7 +101,7 @@ export function Editor({base,update,close,remove,persisted}){
       <small>{!persisted?'Storage unavailable':hasText(note)?'Saved on device':'Draft'}</small>
       <button className="round" aria-label="Delete entry" onClick={()=>ask(!confirm)} data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/><Trash2 size={18}/></button>
     </header>
-    {confirm&&<div className="confirm"><span>Delete this entry?</span><button onClick={()=>ask(false)}>Cancel</button><button className="danger" onClick={()=>remove(note)}>Delete</button></div>}
+    {confirm&&<Confirm label="Slide to delete entry" cancel={()=>ask(false)} action={()=>remove(note)}/>}
     <DateInput day={note.day} setDay={day=>patch({day})}><CalendarDays size={16}/>{pretty(note.day)}<ChevronDown size={16}/></DateInput>
     {showTitle?<input autoFocus={!note.title} className="note-title" aria-label="Entry title" placeholder="Title" value={note.title} onChange={e=>patch({title:e.target.value})} onKeyDown={e=>{if(e.key==='Enter')document.getElementById('block-'+blocks[0].id)?.focus()}}/>:<button className="add-title" onClick={()=>revealTitle(true)}>+ Title</button>}
     <div className="page-blocks">
@@ -125,21 +126,22 @@ export function Editor({base,update,close,remove,persisted}){
 }
 
 export function Journal({rewards,notes,day,open,setDay}){
-  const [q,query]=useState('')
-  const filtered=notes.filter(n=>(n.title+' '+n.blocks.map(b=>b.text).join(' ')).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>b.day.localeCompare(a.day)||b.updated-a.updated)
+  const filtered=[...notes].sort((a,b)=>b.day.localeCompare(a.day)||b.updated-a.updated)
+  const results=filtered.map(n=>{
+    const body=n.blocks.map(b=>b.text.trim()).filter(Boolean).join(' ')
+    return {value:n.id,label:n.title.trim()||body,description:pretty(n.day),keywords:[body]}
+  })
   const selected=filtered.filter(n=>n.day===day),other=filtered.filter(n=>n.day!==day)
   const preview=n=><button className="note-card" key={n.id} onClick={() =>{setDay(n.day);open(n)}} data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/>
     <small>{pretty(n.day,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</small>
     {n.title.trim()&&<h3>{n.title}</h3>}<p>{n.blocks.map(b=>b.text).filter(Boolean).join(' · ')}</p></button>
   return <div className="journal">
     <div className="journal-score">{rewards.points} points · {rewards.streak} day streak</div>
-    <label className="search" data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/><Search size={20}/><input type="search" aria-label="Search entries" placeholder="Search entries" value={q} onChange={e=>query(e.target.value)}/></label>
-    <div className="section-title">
-      <DateInput day={day} setDay={setDay}><h2>{pretty(day,{month:'long',day:'numeric'})}</h2><ChevronDown size={17}/></DateInput>
-      <button onClick={()=>open(emptyNote(day))}><Plus size={17}/> New entry</button>
-    </div>
+    <GlassSearch className="journal-search" label="Search entries" placeholder="Search entries" surface="hybrid"
+      layers={[{value:'entries',label:'Journal',icon:<BookOpen/>,items:results}]}
+      onAction={item=>{const n=notes.find(n=>n.id===item.value);if(n){setDay(n.day);open(n)}}}/>
+    {selected.length?<h2>Entries</h2>:<button className="write-entry" data-glass-host="" onClick={()=>open(emptyNote(day))}><GlassLayer surface="hybrid" swell={false}/><NotebookPen size={19}/>New entry</button>}
     <div className="entries">{selected.map(preview)}</div>
     {!!other.length&&<><h2>Other dates</h2><div className="entries">{other.map(preview)}</div></>}
-    {!filtered.length&&q&&<p className="empty">No matching entries</p>}
   </div>
 }
