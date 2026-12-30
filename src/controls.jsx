@@ -48,7 +48,7 @@ function Popup({name,close,children}){
   return createPortal(<dialog className="picker" ref={ref} aria-label={name}
     onCancel={e=>{e.preventDefault();close()}}
     onClick={e=>{e.stopPropagation();if(e.target===ref.current)close()}}>
-    <div className="picker-body" data-glass-host=""><GlassLayer surface="hybrid" floating swell={false} flash={0.14}/>
+    <div className="picker-body" data-glass-host=""><GlassLayer surface="frosted" look={{amount:0.88,color:"rgba(26,27,35,0.86)",adaptive:false}} swell={false}/>
       <div className="section-title"><h2>{name}</h2><button type="button" className="round" aria-label="Close picker" onClick={close} data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/><X size={19}/></button></div>
       {children}
     </div>

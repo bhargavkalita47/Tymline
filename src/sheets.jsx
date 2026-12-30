@@ -14,7 +14,7 @@ export function Sheet({children,close,title}){
     return ()=>{document.body.classList.remove('no-scroll');d.close()}
   },[])
   return <dialog ref={ref} onClick={e=>{if(e.target===ref.current)close()}} aria-label={title} onCancel={e=>{e.preventDefault();close()}}>
-    <div className="sheet" data-glass-host=""><GlassLayer surface="hybrid" floating swell={false} flash={0.14}/>
+    <div className="sheet" data-glass-host=""><GlassLayer surface="frosted" look={{amount:0.88,color:"rgba(26,27,35,0.86)",adaptive:false}} swell={false}/>
       <div className="section-title"><h2>{title}</h2><button aria-label="Close" className="round" onClick={close} data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/><X size={20}/></button></div>
       {children}
     </div>

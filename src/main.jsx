@@ -82,6 +82,7 @@ function App(){
   const context={state,save,now,day,setDay,today,toast,close,mark,edit,task,add}
   const timeline=<Timeline {...context} tasks={tasks} full={state.prefs.full}/>
   function write(note){
+    if(hasText(note)&&note.day!==day)setDay(note.day)
     save(s=>({...s,notes:[...(hasText(note)?[note]:[]),...s.notes.filter(n=>n.id!==note.id)]}))
   }
   function primary(){

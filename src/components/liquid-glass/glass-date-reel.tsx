@@ -534,6 +534,8 @@ function ReelRow({
       // A value past a reel that ends (a year typed outside its wheel) holds the reel at its end.
       const want = reel.spec.cyclic ? index(reel.spec, s.value) : Math.max(0, Math.min(reel.spec.count - 1, index(reel.spec, s.value)))
       const current = reel.spec.cyclic ? mod(reel.target, reel.spec.count) : reel.target
+      // Keep an in-flight user selection when focus or the planner clock rerenders the field.
+      if (reel.commit && reel.value === s.value) continue
       reel.value = s.value
       if (want === current) continue
       if (reel.motion === 'drag') continue
