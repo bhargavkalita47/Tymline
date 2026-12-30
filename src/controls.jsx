@@ -150,7 +150,7 @@ export function Choice({label,value,options,change}){
     if(e.key==='Tab')close()
   }
   return <div className="picker-field" data-choice={id}>{label}
-    <button type="button" ref={trigger} className="picker-value" data-glass-host="" aria-label={label+', '+(options[selected]?.[1]??value)}
+    <button type="button" ref={trigger} className="picker-value" data-glass-fill="" data-glass-host="" aria-label={label+', '+(options[selected]?.[1]??value)}
       aria-expanded={open} aria-haspopup="listbox" aria-controls={visible?id:undefined}
       onKeyDown={e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();show(true)}}}
       onClick={()=>show(!open)}><GlassPopupAnchor popup={popup}/><span>{options[selected]?.[1]??value}</span><ChevronDown size={16}/></button>

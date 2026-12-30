@@ -110,7 +110,9 @@ with sync_playwright() as pw:
   fill('Payment name','Rent')
   def choose(field,item):
    p.locator('button[aria-label^="'+field+',"]').click()
-   if field=='Type':snap('dropdown')
+   if field=='Type':
+    p.wait_for_timeout(460)
+    snap('dropdown')
    p.get_by_role('option',name=item,exact=True).click()
    p.locator('.choice-popup').wait_for(state='detached')
   assert not p.locator('select').count()
