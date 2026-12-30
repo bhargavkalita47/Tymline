@@ -3,9 +3,10 @@ import {Button,Checkbox} from './components/liquid-glass/finish'
 import {X} from 'lucide-react'
 import {native} from './mobile.mjs'
 
+const paneOptics={frostMix:1,saturation:1.05,dark:{tintColor:'#25262b'}}
 export function Pane({title,close,children,picker=false}){
   return <GlassDialog open onOpenChange={v=>{if(!v)close()}}>
-    <GlassDialogContent className={'planner-pane'+(picker?' picker':'')} aria-label={title}>
+    <GlassDialogContent dim={0.5} tint={0.84} blur={19} optics={paneOptics} className={'planner-pane'+(picker?' picker':'')} aria-label={title}>
       <div className="section-title pane-top">
         <GlassDialogTitle>{title}</GlassDialogTitle>
         <Button className="round cap" aria-label={picker?'Close picker':'Close'} onClick={close}><X size={19}/></Button>

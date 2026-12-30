@@ -56,7 +56,7 @@ export function DateInput({day,setDay,children,disabled=false}){
   return <>
     <button type="button" data-glass-host={children?undefined:""} className={children?'date-pick':'picker-value'} disabled={disabled}
       aria-label={(children?'Go to date':'Date')+', '+pretty(day)} aria-haspopup="dialog" aria-expanded={!!cursor}
-      onClick={()=>{show(day)}}>{!children&&<Finish/>}{children||<>{pretty(day,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}<ChevronDown size={16}/></>}</button>
+      onClick={()=>{show(day)}}>{!children&&<Finish field/>}{children||<>{pretty(day,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}<ChevronDown size={16}/></>}</button>
     {cursor&&<Popup name="Choose date" close={()=>show(null)}>
       <div className="reel-frame"><GlassDateReel readSelection={readSelection} mode="date" aria-label="Date" locale="en-GB" intro={false}
         min="1000-01-01" max="9999-12-31" defaultValue={day} onValueChange={v=>{if(v)show(current=>current===null?null:v)}}/></div>
@@ -70,7 +70,7 @@ export function TimeField({label,value,full,onChange}){
   const readSelection=useRef(null)
   const [draft,update]=useState(null)
   return <div className="picker-field">{label}
-    <button type="button" className="picker-value" aria-label={label+', '+clock(value,full)} aria-haspopup="dialog" aria-expanded={draft!==null} onClick={()=>update(value)} data-glass-host=""><Finish/>{clock(value,full)}<ChevronDown size={16}/></button>
+    <button type="button" className="picker-value" aria-label={label+', '+clock(value,full)} aria-haspopup="dialog" aria-expanded={draft!==null} onClick={()=>update(value)} data-glass-host=""><Finish field/>{clock(value,full)}<ChevronDown size={16}/></button>
     {draft!==null&&<Popup name={label} close={()=>update(null)}>
       <div className="reel-frame"><GlassDateReel readSelection={readSelection} mode="time" aria-label={label} intro={false} hourCycle={full?24:12} locale={full?'en-GB':'en-US'}
         defaultValue={hhmm(value)} onValueChange={v=>{if(v)update(current=>current===null?null:minutes(v))}}/></div>
@@ -149,8 +149,17 @@ export function Filter({value,set,hidden,toggle}){
 }
 
 export function Confirm({label,cancel,action}){
-  return <div className="confirm">
-    <GlassSlideToConfirm size="md" onConfirm={()=>{pulse(1);return action()}} pendingLabel="Removing" successLabel="Removed">{label}</GlassSlideToConfirm>
-    <Button aria-label="Cancel" onClick={cancel}><X size={18}/></Button>
+  const row=useRef(null)
+  useLayoutEffect(()=>{row.current.scrollIntoView({block:'nearest',inline:'nearest'})},[])
+  const replace=label==='Replace data'
+  const caption=replace?'Slide to restore':'Slide to delete'
+  const context=label.startsWith('Slide to ')?null:label
+  return <div className="confirm" ref={row}>
+    {context&&<small className="confirm-scope">{context}</small>}
+    <div className="confirm-track">
+      <GlassSlideToConfirm size="md" shimmer={false} onConfirm={()=>{pulse(1);return action()}}
+        pendingLabel={replace?'Restoring':'Deleting'} successLabel={replace?'Restored':'Deleted'}>{caption}</GlassSlideToConfirm>
+    </div>
+    <Button className="cancel-slide" type="button" aria-label="Cancel" onClick={cancel}><X size={18}/></Button>
   </div>
 }

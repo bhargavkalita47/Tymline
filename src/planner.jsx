@@ -5,7 +5,7 @@ import {Marks} from './marks.jsx'
 import {Hub} from './recording.jsx'
 import {rings,ring,marksOn,allocation,dayRows} from './life.mjs'
 import {pulse} from './mobile.mjs'
-import {point,sector,adjust,deltaAngle,visibleLayout,changeRings} from './dial.mjs'
+import {point,sector,adjust,dialTargets,deltaAngle,visibleLayout,changeRings} from './dial.mjs'
 import {memo,useState,useRef,useEffect,useLayoutEffect} from 'react'
 import {Moon,Star,CircleCheck,Check,Plus,Undo2,Clock3,ChevronLeft,ChevronRight,ChevronDown,NotebookPen,CalendarDays,X,ArrowUpRight,Sun,Sunrise,Sunset} from 'lucide-react'
 import {date,shift,month,range,pad,monday,pretty,clock,weekdays,plan,total,duration,colors,change,markDate,overlaps} from './model.mjs'
@@ -83,10 +83,19 @@ const angle=(e,svg)=>{
   return (Math.atan2(e.clientX-r.x-r.width/2,r.y+r.height/2-e.clientY)*720/Math.PI+1440)%1440
 }
 
-export function Dial({tasks,day,today,now,state,edit,save,toast,open}){
+export function Dial({tasks,day,today,now,state,edit,save,toast,open,covered}){
   const [selected,select]=useState(null)
   const [demo,preview]=useState(null)
   const drag=useRef(), svg=useRef()
+  const [diameter,setDiameter]=useState(360)
+  useLayoutEffect(()=>{
+    const el=svg.current
+    const resize=()=>{if(el.clientWidth)setDiameter(el.clientWidth)}
+    const observer=new ResizeObserver(resize)
+    observer.observe(el)
+    resize()
+    return ()=>observer.disconnect()
+  },[])
   useEffect(()=>{select(null);preview(null);drag.current=null},[day])
   const layout=visibleLayout(state.prefs.hidden)
   const width=layout[0].width
@@ -94,6 +103,7 @@ export function Dial({tasks,day,today,now,state,edit,save,toast,open}){
   tasks=tasks.filter(t=>layout.some(v=>v.id===ring(t)))
   const blocks=tasks.filter(t=>t.time!=null).map(t=>demo?.id===t.id?demo:t)
   const focus=blocks.find(t=>t.id===selected)
+  const zones=focus&&!focus.actual?dialTargets(focus,radius(focus),diameter):null
   useOutside(!!focus,'.dial .arc,.dial .hub,.dial-area .hint',()=>{if(!drag.current)select(null)})
   const time=now.getHours()*60+now.getMinutes()
   const [x,y]=point(time,96),[x2,y2]=point(time,155)
@@ -148,7 +158,7 @@ export function Dial({tasks,day,today,now,state,edit,save,toast,open}){
         <div className="mini-meter">{range(Math.min(16,stats.count)).map(i=><i key={i} style={{background:i<Math.round(stats.pct*Math.min(16,stats.count)/100)?'var(--accent)':''}}/>)}</div></>:planned.length>0?<span className="count">{planned.length} {planned.length===1?'plan':'plans'}</span>:null}
   </>
   return <div className="dial-area">
-    <div className="dial">
+    <div className="dial" data-glass-skip={covered?'':undefined}>
       <svg viewBox="0 0 360 360" ref={svg} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish} aria-label="24 hour schedule">
         <defs>{colors.map((color,i)=><linearGradient key={i} id={'grad'+i} gradientUnits="userSpaceOnUse" x1="0" y1="340" x2="300" y2="40"><stop stopColor={color} stopOpacity=".78"/><stop offset="80%" stopColor={color}/></linearGradient>)}</defs>
         {labels}{ticks}
@@ -157,9 +167,12 @@ export function Dial({tasks,day,today,now,state,edit,save,toast,open}){
           <circle cx="180" cy="180" r={r} fill="none" stroke="#15161b" strokeWidth={width} pathLength="1440" strokeDasharray=".8 59.2"/>
         </g>)}
         {/* Expanded targets go behind every exact segment so neighbours remain selectable. */}
-        {blocks.map(t=><path key={'hit'+t.id} className="arc" aria-hidden="true"
-          d={arc(t.time,t.time+Math.min(t.len,1439.9),radius(t))} stroke="transparent"
-          strokeWidth={width+3} strokeLinecap="round" fill="none" onPointerDown={e=>down(e,t)}/>)}
+        {blocks.map(t=>{
+          const r=radius(t),hit=dialTargets(t,r,diameter)
+          return <path key={'hit'+t.id} className="arc" aria-hidden="true"
+            d={arc(hit.hitStart,Math.min(hit.hitEnd,hit.hitStart+1439.9),r)}
+            stroke="transparent" strokeWidth={width+3} fill="none" onPointerDown={e=>down(e,t)}/>
+        })}
         {blocks.map(t=>{
           return <g key={t.id} className="arc" style={{opacity:focus&&focus.id!==t.id?.45:1}} onPointerDown={e=>down(e,t)} onKeyDown={e=>{if(e.key==='Enter')edit(t)}} role="button" tabIndex="0" aria-label={t.title+' at '+clock(Math.floor(t.time),full)}>
             <path d={sector(t.time,Math.min(t.len,1440-t.time),radius(t),width)} fill={'url(#grad'+t.color+')'}/>
@@ -177,20 +190,22 @@ export function Dial({tasks,day,today,now,state,edit,save,toast,open}){
           const [cx,cy]=point(t.time+(t.live?t.len:t.len/2),radius(t))
           return <circle key={'point'+t.id} cx={cx} cy={cy} r="3.5" fill={colors[t.color]} pointerEvents="none"/>
         })}
-        {focus&&!focus.actual&&['start','end'].map((edge,i)=>{
+        {zones&&['start','end'].map((edge,i)=>{
           const boundary=focus.time+i*focus.len
-          const spread=Math.max(0,52-Math.min(focus.len,1440-focus.len)/2)
-          const offset=spread*(i?1:-1)*(focus.len>720?-1:1)
-          const [a,b]=point(boundary+offset,radius(focus))
+          const offset=zones[edge]-boundary
+          const [a,b]=point(zones[edge],radius(focus))
           return <g key={edge} className="arc" aria-label={i?'Resize end':'Resize start'} onPointerDown={e=>down(e,focus,edge)}>
-            {!!offset&&<path d={arc(Math.min(boundary,boundary+offset),Math.max(boundary,boundary+offset),radius(focus))} stroke="#fff" strokeWidth="2" fill="none"/>}
-            <circle cx={a} cy={b} r="29" fill="transparent"/><circle cx={a} cy={b} r="9" fill="#fff" stroke="#101014" strokeWidth="2.5"/>
+            {!!offset&&<path d={arc(Math.min(boundary,boundary+offset),Math.max(boundary,boundary+offset),radius(focus))} stroke="#fff" strokeWidth="2" fill="none" pointerEvents="none"/>}
+            <circle cx={a} cy={b} r={zones.handleRadius} fill="transparent"/><circle cx={a} cy={b} r="9" fill="#fff" stroke="#101014" strokeWidth="2.5"/>
           </g>
         })}
+        {zones&&zones.spread>0&&<circle className="arc" aria-label="Move time without resizing"
+          cx={point(zones.mid,radius(focus))[0]} cy={point(zones.mid,radius(focus))[1]}
+          r={zones.moveRadius} fill="transparent" onPointerDown={e=>down(e,focus)}/>}
       </svg>
       {focus?<button className="hub selected" onClick={()=>edit(focus)}>
         <span style={{color:colors[focus.color]}}>{clock(Math.floor(focus.time),full)}</span>
-        <strong>{focus.title}</strong><small>{duration(Math.round(focus.len))} · Edit</small>
+        <strong>{focus.title}</strong><small>{duration(Math.round(focus.len))} · {drag.current?.pending?(drag.current.edge?'Resizing':'Moving'):'Edit'}</small>
       </button>:day===today?<Hub {...{state,save,toast}}>{content}</Hub>:<div className="hub">{content}
       </div>}
     </div>
@@ -200,7 +215,7 @@ export function Dial({tasks,day,today,now,state,edit,save,toast,open}){
         else open(id===0?'block':'new')
       }}><RingKey index={id}/>{['Blocks','Tasks','Recorded'][id]}</button>)}
     </div>
-    {focus?<button className="hint" onClick={()=>select(null)} aria-label="Close"><X size={15}/> Close</button>:
+    {focus?<div className="hint">{!focus.actual&&<span>Drag to move · White dots resize</span>}<button onClick={()=>select(null)} aria-label="Close selection"><X size={16}/> Close</button></div>:
       day===today&&!state.running&&!state.activities?.length&&!planned.length?<div className="summary"><span>Tap the time to record on the inner ring</span></div>:
       planned.length>0&&<div className="summary">
         {stats.duration>0&&<span><Clock3/>{duration(stats.duration)} planned</span>}

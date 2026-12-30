@@ -17,6 +17,7 @@ import {Sheet,Form,Sleep,Insights,Settings as Preferences} from './sheets.jsx'
 import {Editor,Journal} from './journal.jsx'
 import {key,shift,pretty,start,plan,record,journalStats,emptyNote,hasText} from './model.mjs'
 
+const choiceOptics={frostMix:1,saturation:1,borderAlpha:0.16,dark:{tintColor:'#37383f'}}
 const storageKey='tymline.v1'
 const nav=[['day','Planner',Clock4],['calendar','Calendar',CalendarDays],['journal','Journal',BookOpen],['insights','Insights',ChartNoAxesColumn]]
 const items=nav.map(([value,label,Icon])=>({value,label,icon:<Icon strokeWidth={1.9}/>}))
@@ -166,7 +167,7 @@ function App(){
         className="dock" surface="hybrid" style={{'--tab-bar-accent':'#488aff'}}>
         {items.map(item=><GlassTabBarPanel key={item.value} value={item.value} keepMounted={false}>
           {tab===item.value&&<main>
-            <div className={'heading '+(tab==='day'?'with-week':'')}>
+            <div data-glass-skip={sheet?'':undefined} className={'heading '+(tab==='day'?'with-week':'')}>
               <div className="section-title">
                 <div>
                   <div className="row"><h1>{tab==='day'?<button className="today-link" onClick={goToday}>{day===today?'Today':day===shift(today,1)?'Tomorrow':day===shift(today,-1)?'Yesterday':'Planner'}</button>:title}</h1>
@@ -177,7 +178,7 @@ function App(){
               {tab==='day'&&day!==today&&<Button size="sm" className="jump-back" onClick={goToday}>Back to today</Button>}
               {tab==='day'&&<Week reset={reset} day={day} today={today} setDay={setDay}/>}
             </div>
-            {tab==='day'&&<div className="columns"><Dial {...context} tasks={shown}/>{timeline}</div>}
+            {tab==='day'&&<div className="columns"><Dial {...context} tasks={shown} covered={!!sheet}/>{timeline}</div>}
             {tab==='calendar'&&<Calendar {...context} goto={goto} note={()=>{goto('journal');if(!state.notes.some(n=>n.day===day))entry(emptyNote(day))}}>{timeline}</Calendar>}
             {tab==='journal'&&<Journal rewards={rewards} notes={state.notes} day={day} open={entry} setDay={setDay}/>}
             {tab==='insights'&&<Insights {...context} open={show}/>}
@@ -193,7 +194,7 @@ function App(){
             ['event','Event','Meeting or appointment · Middle ring',<CalendarDays size={23}/>],
             ['mark','Reminder','Birthday, exam or deadline',<Bell size={22}/>],
             ['bill','Payment','Rent, EMI or subscription',<CreditCard size={23}/>]
-          ].map(([type,label,detail,icon])=><Card className="choice-card" key={type}><button onClick={()=>show(type)}>
+          ].map(([type,label,detail,icon])=><Card className="choice-card" surface="liquid" tint={0.91} blur={18} optics={choiceOptics} key={type}><button onClick={()=>show(type)}>
              <span className="kind-icon">{icon}</span><span><strong>{label}</strong><small>{detail}</small></span><ChevronRight size={16}/></button></Card>)}
         </div>}
         {['edit','new','block','event'].includes(sheet.type)&&<Form rename={title=>setSheet(current=>current&&current.type===sheet.type?{...current,title}:current)} block={sheet.type==='block'} event={sheet.type==='event'||!!task?.event&&!task?.major} {...context} any={sheet.any}/>}

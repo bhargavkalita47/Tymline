@@ -37,3 +37,22 @@ export function changeRings(hidden,id){
   if(active.includes(id)&&active.length===1)return [0,1,2].filter(i=>i!==id)
   return [0,1,2].filter(i=>i===id?active.includes(id):!active.includes(i))
 }
+
+// Dial coordinates use a 360-unit viewBox. Keep the invisible controls finger-sized
+// on small phones, independently of the number of displayed rings.
+export function dialTargets(t,r,diameter) {
+  const unit=360/diameter
+  const handleRadius=19*unit
+  const moveRadius=20*unit
+  // Chord distance (not arc length) keeps the centre clear of both handles.
+  const halfGap=2*Math.asin(Math.min(1,(handleRadius+moveRadius+2*unit)/(2*r)))*720/Math.PI
+  const short=Math.min(t.len,1440-t.len)
+  const spread=Math.max(0,halfGap-short/2)*(t.len>720?-1:1)
+  const mid=t.time+t.len/2
+  const reach=Math.max(t.len/2,Math.asin(Math.min(1,moveRadius/r))*720/Math.PI)
+  return {
+    handleRadius,moveRadius,mid,spread,
+    start:t.time-spread,end:t.time+t.len+spread,
+    hitStart:mid-reach,hitEnd:mid+reach
+  }
+}
