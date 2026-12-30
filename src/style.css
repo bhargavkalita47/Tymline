@@ -543,3 +543,7 @@ summary{cursor:pointer}
 .life-line button[aria-pressed]{flex-shrink:0;color:var(--accent)}
 .filter-menu .filter-option{min-height:39px}
 .sheet .segment button{font-size:12px}
+.filter-menu{z-index:32;overscroll-behavior:contain;gap:2px}
+.filter-menu .segment{display:flex;padding:3px;background:#ffffff0c;border-radius:15px}
+.filter-menu .segment button{padding:9px 0}
+.filter-menu h3{padding-top:9px;font-size:13px}

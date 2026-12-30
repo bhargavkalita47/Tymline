@@ -826,6 +826,8 @@ export function GlassLayer({
       // What this glass is, for the light of a press (see GLOW in engine.ts): one that swells is a
       // button and takes the flash of a press; one that holds still (a card) is a surface.
       button: swell,
+      stationary: uniformBackdrop || settleScroll,
+      choices: !(uniformBackdrop || settleScroll),
       flash,
       // A button is pulled after the pointer that holds it (PULL); glass that holds still (a card) is not.
       pull: pull && swell,
@@ -1181,8 +1183,8 @@ export function GlassLayer({
           outline: clear && outline ? { ...outline, width: Math.max(0, o?.outlineWidth ?? 1) } : undefined,
           surface,
           edgeClear: 0.2,
-          cursorLight: o?.cursorLight ?? true,
-          pointerLight: o?.pointerLight ?? true,
+          cursorLight: !(uniformBackdrop || settleScroll) && (o?.cursorLight ?? true),
+          pointerLight: !(uniformBackdrop || settleScroll) && (o?.pointerLight ?? true),
           // What the rim of clear glass mirrors: the page around it. Tinted glass mirrors nothing.
           reflection: !clear || uniformBackdrop ? undefined : {
             height: sh,
@@ -1474,11 +1476,13 @@ export function GlassLayer({
     }
     const target: HTMLElement = (trigger ? host.closest<HTMLElement>(trigger) : null) ?? host
     if (target !== host) view.pressArea = target
-    target.addEventListener('pointerdown', onDown)
+    if (swell) {
+      target.addEventListener('pointerdown', onDown)
     target.addEventListener('pointerup', onUp)
     target.addEventListener('pointercancel', onUp)
     target.addEventListener('pointerenter', onEnter)
-    target.addEventListener('pointerleave', onLeave)
+      target.addEventListener('pointerleave', onLeave)
+    }
     const io = new IntersectionObserver((entries) => {
       // One call can carry several changes, oldest first: the last one is where the glass is now.
       const entry = entries[entries.length - 1]

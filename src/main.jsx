@@ -44,7 +44,7 @@ function App(){
   const [editor,open]=useState(null)
   const [message,say]=useState('')
   const notice=useRef(),previous=useRef(today)
-  const tasks=useMemo(()=>dayRows(state,day),[state,day,now])
+  const tasks=useMemo(()=>dayRows(state,day),[state.tasks,state.log,state.skip,state.activities,state.running,day,now])
   const rewards=useMemo(()=>journalStats(state.notes,today),[state.notes,today])
   const task=tasks.find(t=>t.id===sheet?.id)
   const count=rewards.streak

@@ -17,6 +17,8 @@ export const Week=memo(function Week({day,today,setDay,reset}){
     let step,last=45,timer,touch=false
     const center=()=>{
       clearTimeout(timer)
+      el.children[last]?.classList.remove('in-focus')
+      el.children[45].classList.add('in-focus')
       step=el.children[45].getBoundingClientRect().width
       last=45
       el.scrollLeft=42*step
@@ -42,7 +44,6 @@ export const Week=memo(function Week({day,today,setDay,reset}){
     const start=()=>{touch=true;clearTimeout(timer)}
     const end=()=>{touch=false;defer()}
     center()
-    el.children[45].classList.add('in-focus')
     const events={scroll,scrollend:settle,touchstart:start,touchend:end,touchcancel:end}
     for(const [event,fn] of Object.entries(events))el.addEventListener(event,fn,{passive:true})
     const observer=new ResizeObserver(()=>{if(Math.abs(el.children[45].getBoundingClientRect().width-step)>.01)center()})
@@ -192,6 +193,7 @@ export function Dial({tasks,day,today,now,state,edit,save,toast}){
       </div>}
     </div>
     {focus?<button className="hint" onClick={()=>select(null)} aria-label="Close"><X size={15}/> Close</button>:
+      day===today&&!state.running&&!state.activities?.length&&!planned.length?<div className="summary"><span>Tap the time to record an activity</span></div>:
       planned.length>0&&<div className="summary">
         {stats.duration>0&&<span><Clock3/>{duration(stats.duration)} planned</span>}
         {stats.duration>0&&stats.count>0&&<i/>}
@@ -254,13 +256,19 @@ const TaskRow=memo(function TaskRow({t,mark,edit,full}){
 })
 export function Timeline(props){
   const {tasks,add,state,save,filter,setFilter,calendar}=props
-  const hidden=[0,1,2].filter(i=>!visibleLayout(state.prefs.hidden).some(v=>v.id===i))
+  const layout=visibleLayout(state.prefs.hidden)
+  const hidden=[0,1,2].filter(i=>!layout.some(v=>v.id===i))
   const items=tasks.filter(t=>!hidden.includes(ring(t)))
+  const updateRings=hidden=>save(s=>({...s,prefs:{...s.prefs,hidden}}))
+  function byStatus(value){
+    if(value!=='All'&&hidden.includes(1))updateRings(hidden.filter(i=>i!==1))
+    setFilter(value)
+  }
   const rows=timed=>items.filter(t=>(t.time!=null)===timed).map(t=><TaskRow key={t.id} t={t} mark={props.mark} edit={props.edit} full={props.full}/>)
   const flexible=rows(false)
   return <section className="timeline">
-    {calendar&&!tasks.length&&filter==='All'?<p className="calendar-empty">{marksOn(state,props.day).length?'':'Tap + to add something for this day.'}</p>:<div className="section-title"><h2>Timeline</h2>
-      <Filter value={filter} set={setFilter} hidden={hidden} toggle={i=>save({...state,prefs:{...state.prefs,hidden:changeRings(hidden,i)}})}/></div>}
+    {calendar&&!tasks.length&&filter==='All'?<p className="calendar-empty">{marksOn(state,props.day).length?'':'Choose a date, then tap + to add a plan or reminder.'}</p>:<div className="section-title"><h2>Timeline</h2>
+      <Filter value={filter} set={byStatus} hidden={hidden} toggle={i=>{setFilter('All');updateRings(changeRings(hidden,i))}}/></div>}
     {rows(true)}
     {flexible.length>0&&<><h3 className="anytime">Anytime</h3>{flexible}</>}
     {!items.length&&(!calendar||filter!=='All'||tasks.length>0)&&<div className="empty" data-glass-host=""><Finish/><CircleCheck/><h3>{filter!=='All'?filter==='Completed'?'No completed tasks':'No tasks left':tasks.length?'No items in these rings':'Nothing planned'}</h3>

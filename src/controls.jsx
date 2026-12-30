@@ -89,30 +89,37 @@ export function TimeField({label,value,full,onChange}){
 
 export function Filter({value,set,hidden,toggle}){
   const [open,show]=useState(false)
-  const trigger=useRef(),menu=useRef()
+  const trigger=useRef(),menu=useRef(),position=useRef()
   useOutside(open,'.filter,.filter-menu',()=>show(false))
   useLayoutEffect(()=>{
     if(!open)return
     const el=menu.current
     const place=()=>{
       const b=trigger.current.getBoundingClientRect()
-      const above=b.bottom+el.offsetHeight+14>innerHeight-(innerWidth<=800?90:0)&&b.top>el.offsetHeight+14
+      const below=innerHeight-b.bottom-14
+      const above=below<el.scrollHeight&&b.top-14>below
+      el.style.maxHeight=Math.max(72,above?b.top-14:below)+'px'
       el.style.left=Math.max(8,Math.min(b.right-el.offsetWidth,innerWidth-el.offsetWidth-8))+'px'
-      el.style.top=Math.max(8,Math.min(above?b.top-el.offsetHeight-6:b.bottom+6,innerHeight-el.offsetHeight-8))+'px'
+      el.style.top=Math.max(8,above?b.top-el.offsetHeight-6:b.bottom+6)+'px'
       el.style.transformOrigin=above?'bottom right':'top right'
     }
     place()
+    position.current=place
+    const observer=new ResizeObserver(place)
+    observer.observe(el)
+    observer.observe(trigger.current)
     el.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})
     window.addEventListener('resize',place)
     window.addEventListener('scroll',place,{passive:true})
-    return ()=>{window.removeEventListener('resize',place);window.removeEventListener('scroll',place);trigger.current?.focus({preventScroll:true})}
+    return ()=>{position.current=null;observer.disconnect();window.removeEventListener('resize',place);window.removeEventListener('scroll',place);trigger.current?.focus({preventScroll:true})}
   },[open])
+  useLayoutEffect(()=>{if(open)position.current?.()},[open,hidden.join(',')])
   return <>
-    <button type="button" ref={trigger} data-glass-host="" className="filter" aria-label={'Filter tasks, '+value} aria-expanded={open} onClick={()=>show(!open)}><Finish/>{value==='All'?(hidden.length?(3-hidden.length)+' of 3 rings':'Filter'):value}<ChevronDown size={15}/></button>
+    <button type="button" ref={trigger} data-glass-host="" className="filter" aria-label={'Filter tasks, '+value} aria-expanded={open} onClick={()=>show(!open)}><Finish/>{value==='All'?(hidden.length?(3-hidden.length)+' of 3 rings':'Filter'):value==='Remaining'?'To do':'Done'}<ChevronDown size={15}/></button>
     {open&&createPortal(<div ref={menu} className="filter-menu" data-glass-host="" role="group" aria-label="Filter tasks"
       onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget)&&e.relatedTarget!==trigger.current)show(false)}}>
-      <Finish floating/><h3>Tasks</h3>
-      {['All','Remaining','Completed'].map(v=><button type="button" key={v} className="filter-option" aria-pressed={v===value} onClick={()=>{set(v);show(false)}}>{v}{v===value&&<Check size={18}/>}</button>)}
+      <Finish floating/>
+      <div className="segment" aria-label="Task status">{['All','Remaining','Completed'].map((v,i)=><button type="button" key={v} aria-pressed={v===value} onClick={()=>{set(v);show(false)}}>{['All','To do','Done'][i]}</button>)}</div>
       <h3>Show on dial and timeline</h3>
       {rings.map((v,i)=><button key={v} className="filter-option" disabled={hidden.length===2&&!hidden.includes(i)} aria-pressed={!hidden.includes(i)} onClick={()=>toggle(i)}>{v}{!hidden.includes(i)&&<Check size={18}/>}</button>)}
       {hidden.length===2&&<small>Keep at least one ring visible.</small>}
