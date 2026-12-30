@@ -1,3 +1,4 @@
+import {GlassLayer} from './components/liquid-glass/glass-layer'
 import {point,sector,adjust,deltaAngle} from './dial.mjs'
 import {useState,useRef,useEffect,useLayoutEffect} from 'react'
 import {Moon,Star,CircleCheck,Check,Plus,Undo2,Clock3,ChevronLeft,ChevronRight,ChevronDown,NotebookPen,CalendarDays,X,ArrowUpRight,Sun,Sunrise,Sunset} from 'lucide-react'
@@ -179,7 +180,7 @@ function TaskRow({t,mark,edit,full}){
       onPointerUp={pointerUp} onPointerCancel={()=>{ref.current=null;setOffset(0)}}
       onClickCapture={e=>{if(Date.now()<click.current){e.preventDefault();e.stopPropagation()}}}>
       {offset!==0&&<span className="swipe-bg">{offset>0?<><Check size={17}/>Done</>:<><Undo2 size={17}/>Undo</>}</span>}
-      <div className="task-card" style={{transform:'translateX('+offset+'px)',transition:offset?'none':undefined}}>
+      <div className="task-card" style={{transform:'translateX('+offset+'px)',transition:offset?'none':undefined}} data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/>
         <button className="task-main" onClick={()=>edit(t)}><i className="color-bar"/>
           <span><strong>{t.title}</strong>
           {meta&&<small>{meta}</small>}</span>
@@ -202,7 +203,7 @@ export function Timeline(props){
       <Filter value={filter} set={setFilter}/></div>
     {rows(true)}
     {flexible.length>0&&<><h3 className="anytime">Anytime</h3>{flexible}</>}
-    {!items.length&&<div className="empty"><CircleCheck/><h3>{tasks.length?'No '+filter.toLowerCase()+' tasks':'A clear day'}</h3>
+    {!items.length&&<div className="empty" data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/><CircleCheck/><h3>{tasks.length?'No '+filter.toLowerCase()+' tasks':'A clear day'}</h3>
       {tasks.length?<button onClick={()=>setFilter('All')}>Show all tasks</button>:<button onClick={()=>add(false)}>Plan your day</button>}</div>}
     {!!items.length&&<button className="add-line" onClick={()=>add(true)}><Plus size={18}/>Add anytime task</button>}
   </section>
@@ -210,11 +211,11 @@ export function Timeline(props){
 export function Calendar({state,save,day,today,setDay,goto,note,children,addEvent,add}){
   const start=monday(day.slice(0,8)+'01')
   return <div className="columns calendar">
-    <section className="calendar-box">
+    <section className="calendar-box" data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/>
       <div className="section-title">
         <DateInput day={day} setDay={setDay}><h2>{pretty(day,{month:'long',year:'numeric'})}</h2><ChevronDown size={17}/></DateInput>
-        <div className="row"><button aria-label="Previous month" className="round" onClick={()=>setDay(month(day,-1))}><ChevronLeft/></button>
-        <button aria-label="Next month" className="round" onClick={()=>setDay(month(day,1))}><ChevronRight/></button></div>
+        <div className="row"><button aria-label="Previous month" className="round" onClick={()=>setDay(month(day,-1))} data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/><ChevronLeft/></button>
+        <button aria-label="Next month" className="round" onClick={()=>setDay(month(day,1))} data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/><ChevronRight/></button></div>
       </div>
       <div className="grid-month">
         {range(7).map(i=><small key={i}>{weekdays[(i+1)%7]}</small>)}
@@ -228,8 +229,8 @@ export function Calendar({state,save,day,today,setDay,goto,note,children,addEven
       <div className="section-title day-chosen"><button onClick={()=>goto('day')}>{pretty(day,{weekday:'short',day:'numeric',month:'short'})} <ArrowUpRight size={16}/></button>
       <button className="mark-date" onClick={()=>save(markDate(state,day))} aria-pressed={!!state.marked?.[day]} aria-label={state.marked?.[day]?'Unmark day':'Mark day'}><Star fill={state.marked?.[day]?'currentColor':'none'} size={17}/>{state.marked?.[day]?'Marked':'Mark'}</button>
       <button onClick={note}><NotebookPen size={17}/> Journal</button></div>
-      <div className="calendar-actions"><button onClick={()=>add(false)}><Plus size={16}/> Task</button>
-        <button onClick={addEvent}><Plus size={16}/> Event</button></div>
+      <div className="calendar-actions"><button data-glass-host="" onClick={()=>add(false)}><GlassLayer surface="hybrid" swell={false}/><Plus size={16}/> Task</button>
+        <button data-glass-host="" onClick={addEvent}><GlassLayer surface="hybrid" swell={false}/><Plus size={16}/> Event</button></div>
     </section>{children}
   </div>
 }

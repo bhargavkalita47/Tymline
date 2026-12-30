@@ -1,3 +1,4 @@
+import {GlassLayer} from './components/liquid-glass/glass-layer'
 import {dismissTop} from './controls.jsx'
 import {useEffect,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -89,8 +90,8 @@ function App(){
     else add(false)
   }
   const addName=tab==='journal'?'New entry':tab==='insights'?'Sleep log':'Add task'
-  const tools=<div className="tools row"><button className="streak" aria-label={count+' day journal streak. See insights'} onClick={()=>goto('insights')}><Flame size={19}/>{count}</button>
-    <button aria-label="Settings" className="round" onClick={()=>show('settings')}><Settings size={21}/></button></div>
+  const tools=<div className="tools row"><button className="streak" aria-label={count+' day journal streak. See insights'} onClick={()=>goto('insights')} data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/><Flame size={19}/>{count}</button>
+    <button aria-label="Settings" className="round" onClick={()=>show('settings')} data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/><Settings size={21}/></button></div>
   return <>
     {!persisted&&<p role="alert" className="storage-error">Storage unavailable. Changes may be lost when you close Tymline.</p>}
     {editor?<Editor base={editor} close={finish} persisted={persisted} update={write} remove={n=>{save({...state,notes:state.notes.filter(b=>b.id!==n.id)});finish();toast('Entry deleted')}}/>:
@@ -102,7 +103,7 @@ function App(){
             <circle cx="20" cy="20" r="15" stroke="#ad9aff" strokeDasharray="25 100" transform="rotate(139 20 20)"/>
           </svg>Tymline
         </button>
-        <div className="row">{tools}<button className="primary" onClick={primary}><Plus size={19}/>{addName}</button></div>
+        <div className="row">{tools}<button className="primary" onClick={primary} data-glass-host=""><GlassLayer material="tinted" swell={false} flash={0.14}/><Plus size={19}/>{addName}</button></div>
       </header>
       <GlassTabBar aria-label="Main navigation" value={tab} onValueChange={goto} items={items}
         className="dock" surface="hybrid" style={{'--tab-bar-accent':'#c2f96b'}}>
@@ -125,14 +126,14 @@ function App(){
           </main>}
         </GlassTabBarPanel>)}
       </GlassTabBar>
-      <button className="fab" aria-label={addName} onClick={primary}><Plus size={28}/></button>
+      <button className="fab" aria-label={addName} onClick={primary} data-glass-host=""><GlassLayer material="tinted" swell={false} flash={0.14}/><Plus size={28}/></button>
       {sheet&&<Sheet title={task?.event?'Edit event':titles[sheet.type]} close={close}>
         {['edit','new','event'].includes(sheet.type)&&<Form event={sheet.type==='event'||!!task?.event} {...context} any={sheet.any}/>}
         {sheet.type==='settings'&&<Preferences {...context}/>}
         {sheet.type==='sleep'&&<Sleep {...context}/>}
       </Sheet>}
     </div>}
-    {message&&<div role="status" className="toast">{message}</div>}
+    {message&&<div role="status" className="toast" data-glass-host=""><GlassLayer surface="hybrid" floating swell={false} flash={0.14}/>{message}</div>}
   </>
 }
 createRoot(document.getElementById('root')).render(<App/>)

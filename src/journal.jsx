@@ -1,3 +1,4 @@
+import {GlassLayer} from './components/liquid-glass/glass-layer'
 import {useOutside} from './controls.jsx'
 import {useState,useLayoutEffect,useRef} from 'react'
 import {ChevronLeft,ChevronDown,Check,Trash2,ArrowUp,ArrowDown,Type,Heading2,Quote,List,SquareCheckBig,Plus,NotebookPen,Search,Minus,CalendarDays,Copy,Ellipsis,BookOpen} from 'lucide-react'
@@ -97,7 +98,7 @@ export function Editor({base,update,close,remove,persisted}){
     <header className="section-title">
       <button onClick={close}><ChevronLeft size={20}/>Journal</button>
       <small>{!persisted?'Storage unavailable':hasText(note)?'Saved on device':'Draft'}</small>
-      <button className="round" aria-label="Delete entry" onClick={()=>ask(!confirm)}><Trash2 size={18}/></button>
+      <button className="round" aria-label="Delete entry" onClick={()=>ask(!confirm)} data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/><Trash2 size={18}/></button>
     </header>
     {confirm&&<div className="confirm"><span>Delete this entry?</span><button onClick={()=>ask(false)}>Cancel</button><button className="danger" onClick={()=>remove(note)}>Delete</button></div>}
     <DateInput day={note.day} setDay={day=>patch({day})}><CalendarDays size={16}/>{pretty(note.day)}<ChevronDown size={16}/></DateInput>
@@ -107,7 +108,7 @@ export function Editor({base,update,close,remove,persisted}){
         focus={()=>{select(i);if(active!==i)toggle(false)}} menu={()=>{select(i);toggle(active!==i||!menu)}}/>)}
       <button className="add-line" onClick={()=>insert('text','',blocks.length-1)}><Plus size={17}/>Add block</button>
     </div>
-    <div className="journal-tools">
+    <div className="journal-tools" data-glass-host=""><GlassLayer surface="hybrid" floating swell={false} flash={0.14}/>
       {menu&&<div className="block-menu">
         <div className="section-title"><b>Block {active+1}</b><button onClick={()=>toggle(false)}>Close</button></div>
         <div className="format-grid">{Object.entries(formats).map(([id,[Icon,name]])=><button key={id} aria-pressed={blocks[active].kind===id} onClick={()=>format(id)}><Icon size={18}/>{name}</button>)}</div>
@@ -127,12 +128,12 @@ export function Journal({rewards,notes,day,open,setDay}){
   const [q,query]=useState('')
   const filtered=notes.filter(n=>(n.title+' '+n.blocks.map(b=>b.text).join(' ')).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>b.day.localeCompare(a.day)||b.updated-a.updated)
   const selected=filtered.filter(n=>n.day===day),other=filtered.filter(n=>n.day!==day)
-  const preview=n=><button className="note-card" key={n.id} onClick={()=>{setDay(n.day);open(n)}}>
+  const preview=n=><button className="note-card" key={n.id} onClick={() =>{setDay(n.day);open(n)}} data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/>
     <small>{pretty(n.day,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</small>
     {n.title.trim()&&<h3>{n.title}</h3>}<p>{n.blocks.map(b=>b.text).filter(Boolean).join(' · ')}</p></button>
   return <div className="journal">
     <div className="journal-score">{rewards.points} points · {rewards.streak} day streak</div>
-    <label className="search"><Search size={20}/><input type="search" aria-label="Search entries" placeholder="Search entries" value={q} onChange={e=>query(e.target.value)}/></label>
+    <label className="search" data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/><Search size={20}/><input type="search" aria-label="Search entries" placeholder="Search entries" value={q} onChange={e=>query(e.target.value)}/></label>
     <div className="section-title">
       <DateInput day={day} setDay={setDay}><h2>{pretty(day,{month:'long',day:'numeric'})}</h2><ChevronDown size={17}/></DateInput>
       <button onClick={()=>open(emptyNote(day))}><Plus size={17}/> New entry</button>

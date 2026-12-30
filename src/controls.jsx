@@ -1,3 +1,4 @@
+import {GlassLayer} from './components/liquid-glass/glass-layer'
 import {useState,useRef,useLayoutEffect,useEffect} from 'react'
 import {createPortal} from 'react-dom'
 import {ChevronDown,ChevronLeft,ChevronRight,X,Check} from 'lucide-react'
@@ -48,8 +49,8 @@ function Popup({name,close,children}){
   return createPortal(<dialog className="picker" ref={ref} aria-label={name}
     onCancel={e=>{e.preventDefault();close()}}
     onClick={e=>{e.stopPropagation();if(e.target===ref.current)close()}}>
-    <div className="picker-body">
-      <div className="section-title"><h2>{name}</h2><button type="button" className="round" aria-label="Close picker" onClick={close}><X size={19}/></button></div>
+    <div className="picker-body" data-glass-host=""><GlassLayer surface="hybrid" floating swell={false} flash={0.14}/>
+      <div className="section-title"><h2>{name}</h2><button type="button" className="round" aria-label="Close picker" onClick={close} data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/><X size={19}/></button></div>
       {children}
     </div>
   </dialog>,document.body)
@@ -64,9 +65,9 @@ export function DateInput({day,setDay,children,disabled=false}){
   const year=cursor?.slice(0,4)
   const step=months?12:1
   return <>
-    <button type="button" className={children?'date-pick':'picker-value'} disabled={disabled}
+    <button type="button" data-glass-host={children?undefined:""} className={children?'date-pick':'picker-value'} disabled={disabled}
       aria-label={(children?'Go to date':'Date')+', '+pretty(day)} aria-haspopup="dialog" aria-expanded={!!cursor}
-      onClick={()=>{expand(false);show(day)}}>{children||<>{pretty(day,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}<ChevronDown size={16}/></>}</button>
+      onClick={()=>{expand(false);show(day)}}>{!children&&<GlassLayer surface="hybrid" swell={false}/>}{children||<>{pretty(day,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}<ChevronDown size={16}/></>}</button>
     {cursor&&<Popup name="Choose date" close={()=>show(null)}>
       <div className="month-nav">
         <button type="button" aria-label={months?'Previous year':'Previous month'} disabled={year==='1000'&&(months||cursor.slice(5,7)==='01')} onClick={()=>show(month(cursor,-step))}><ChevronLeft/></button>
@@ -113,7 +114,7 @@ export function TimeField({label,value,full,onChange}){
   const [draft,update]=useState(null)
   const h=Math.floor(draft/60),m=draft%60
   return <div className="picker-field">{label}
-    <button type="button" className="picker-value" aria-label={label+', '+clock(value,full)} aria-haspopup="dialog" aria-expanded={draft!==null} onClick={()=>update(value)}>{clock(value,full)}<ChevronDown size={16}/></button>
+    <button type="button" className="picker-value" aria-label={label+', '+clock(value,full)} aria-haspopup="dialog" aria-expanded={draft!==null} onClick={()=>update(value)} data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/>{clock(value,full)}<ChevronDown size={16}/></button>
     {draft!==null&&<Popup name={label} close={()=>update(null)}>
       <div className="time-wheels">
         <Wheel label="Hour" values={range(full?24:12).map(i=>pad(full?i:i+1))} index={full?h:(h+11)%12}
@@ -122,7 +123,7 @@ export function TimeField({label,value,full,onChange}){
         <Wheel label="Minute" values={range(60).map(pad)} index={m} set={i=>update(t=>t-t%60+i)}/>
         {!full&&<div className="period">{['AM','PM'].map((v,i)=><button type="button" key={v} aria-pressed={Math.floor(h/12)===i} onClick={()=>update(t=>t%720+i*720)}>{v}</button>)}</div>}
       </div>
-      <button type="button" className="primary" onClick={()=>{onChange(draft);update(null)}}>Set {clock(draft,full)}</button>
+      <button type="button" className="primary" onClick={() =>{onChange(draft);update(null)}} data-glass-host=""><GlassLayer material="tinted" swell={false} flash={0.14}/>Set {clock(draft,full)}</button>
     </Popup>}
   </div>
 }
@@ -130,7 +131,7 @@ export function TimeField({label,value,full,onChange}){
 export function Filter({value,set}){
   const [open,show]=useState(false)
   return <>
-    <button type="button" className="filter" aria-label={'Filter tasks, '+value} aria-haspopup="dialog" aria-expanded={open} onClick={()=>show(true)}>{value}<ChevronDown size={15}/></button>
+    <button type="button" className="filter" aria-label={'Filter tasks, '+value} aria-haspopup="dialog" aria-expanded={open} onClick={()=>show(true)} data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/>{value}<ChevronDown size={15}/></button>
     {open&&<Popup name="Filter tasks" close={()=>show(false)}>
       {['All','Remaining','Completed'].map(v=><button type="button" className="filter-option" key={v} aria-pressed={v===value} onClick={()=>{set(v);show(false)}}>{v}{v===value&&<Check size={18}/>}</button>)}
     </Popup>}

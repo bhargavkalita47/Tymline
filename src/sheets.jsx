@@ -1,3 +1,4 @@
+import {GlassLayer} from './components/liquid-glass/glass-layer'
 import {DateInput,TimeField,useOutside} from './controls.jsx'
 import {useEffect,useRef,useState} from 'react'
 import {Check,Trash2,ChevronRight,X,Flame,Moon} from 'lucide-react'
@@ -12,8 +13,8 @@ export function Sheet({children,close,title}){
     return ()=>{document.body.classList.remove('no-scroll');d.close()}
   },[])
   return <dialog ref={ref} onClick={e=>{if(e.target===ref.current)close()}} aria-label={title} onCancel={e=>{e.preventDefault();close()}}>
-    <div className="sheet">
-      <div className="section-title"><h2>{title}</h2><button aria-label="Close" className="round" onClick={close}><X size={20}/></button></div>
+    <div className="sheet" data-glass-host=""><GlassLayer surface="hybrid" floating swell={false} flash={0.14}/>
+      <div className="section-title"><h2>{title}</h2><button aria-label="Close" className="round" onClick={close} data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/><X size={20}/></button></div>
       {children}
     </div>
   </dialog>
@@ -64,7 +65,7 @@ export function Form({event,task,day,any,state,save,setDay,toast,close}){
     {error&&<p role="alert" className="warn">{error}</p>}
     {del?<div className="confirm"><span>{scope==='series'?'Remove from this day onward?':event?'Remove this event?':'Remove this task?'}</span><button type="button" onClick={()=>ask(false)}>Cancel</button><button type="button" className="danger" onClick={()=>commit(true)}>Remove</button></div>:
     <div className="actions">{task&&<button className="danger" type="button" aria-label={event?'Delete event':'Delete task'} onClick={()=>ask(true)}><Trash2 size={20}/></button>}
-      <button className="primary" type="submit">{task?'Save changes':event?'Add event':'Add task'}</button></div>}
+      <button className="primary" type="submit" data-glass-host=""><GlassLayer material="tinted" swell={false} flash={0.14}/>{task?'Save changes':event?'Add event':'Add task'}</button></div>}
   </form>
 }
 export function Settings({state,save,close,day,today,toast}){
@@ -112,11 +113,11 @@ export function Insights({day,today,state,open,setDay}){
     <span><i style={{height:(scale?nums[i]*100/Math.max(...sl,540):nums[i])+'%',background:scale?'#AD9AFF':'#61E2C4'}}/></span>
     <small>{weekdays[date(d).getDay()]}</small></button>)}</div>
   return <div className="insights">
-    <section><h3>Last 7 days</h3><h2>{done} of {planned} tasks done</h2>{chart(stats.map(s=>s.count?s.pct:null))}</section>
-    <section><div className="section-title"><h3>Sleep</h3><button onClick={()=>open('sleep')}><Moon size={16}/> {state.sleep[day]?'Edit sleep':'Log sleep'}</button></div>
+    <section data-glass-host=""><GlassLayer surface="hybrid" swell={false}/><h3>Last 7 days</h3><h2>{done} of {planned} tasks done</h2>{chart(stats.map(s=>s.count?s.pct:null))}</section>
+    <section data-glass-host=""><GlassLayer surface="hybrid" swell={false}/><div className="section-title"><h3>Sleep</h3><button onClick={()=>open('sleep')}><Moon size={16}/> {state.sleep[day]?'Edit sleep':'Log sleep'}</button></div>
       <h2>{avg} <small>average · {nights} nights</small></h2>{chart(sl.map(m=>m||null),true)}</section>
-    <section className="awards"><div className="section-title"><h2>Journal</h2><span><Flame size={18}/> {streak} day streak</span></div>
+    <section className="awards" data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/><div className="section-title"><h3>Journal</h3><span><Flame size={18}/> {streak} day streak</span></div>
       <h2>{points} points</h2></section>
-    {!state.prefs.plus&&<aside className="sample"><span>Ad preview</span><button onClick={()=>open('settings')}>Go ad-free</button></aside>}
+    {!state.prefs.plus&&<aside className="sample" data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/><span>Ad preview</span><button onClick={()=>open('settings')}>Go ad-free</button></aside>}
   </div>
 }
