@@ -1,5 +1,7 @@
 'use client'
 
+import { pulse } from '../../mobile.mjs'
+
 // GlassDateReel — a date and time picker of wheels that turn through one band across them.
 //
 //        Sep   24   2026    8   55   AM
@@ -33,7 +35,6 @@ import { DateInput, DateInputSegment, createDateInputController, type DateInputS
 import { TimeInput, TimeInputSegment, createTimeInputController } from '@ui-sdk/react/time-input'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
 
-import { pulse } from '../../mobile.mjs'
 import { rubberBand, stepSpring, type Spring } from './engine'
 
 export type GlassDateReelMode = 'datetime' | 'date' | 'time'
@@ -41,6 +42,7 @@ export type GlassDateReelMode = 'datetime' | 'date' | 'time'
 type DateInputProps = ComponentProps<typeof DateInput>
 
 export type GlassDateReelProps = {
+  readSelection?: { current: (() => string) | null }
   /** Which reels: date and time (default), the date alone, or the time alone. */
   mode?: GlassDateReelMode
   /** The value, as UI SDK's Date Input takes it: `"2026-12-10T09:00"`, `"2026-12-10"` or `"09:00"`. Pass it to control the picker. */
@@ -49,7 +51,6 @@ export type GlassDateReelProps = {
   defaultValue?: string | null
   /** Runs once a reel has come to rest on a new entry, and on every change from the keyboard. */
   onValueChange?: DateInputProps['onValueChange']
-  readSelection?: { current: (() => string) | null }
   /** The earliest value (ISO). Also where the year reel begins (default: 100 years back). */
   min?: string
   /** The latest value (ISO). Also where the year reel ends (default: 20 years ahead). */
@@ -102,8 +103,8 @@ export const DATE_REEL = {
   depth: 4,
   fade: 1.5,
   drag: 42,
-  friction: 6.5,
-  spring: { omega: 27, zeta: 1.04 },
+  friction: 3,
+  spring: { omega: 17.5, zeta: 1.04 },
   set: { omega: 12.75, zeta: 1.04 },
   stretch: { limit: 3, resistance: 0.5 },
   wheel: 60,
@@ -136,7 +137,6 @@ type Spec = { type: Type; min: number; count: number; step: number; cyclic: bool
 
 type Reel = {
   tick?: number
-  pendingDraw?: boolean
   spec: Spec
   /** Position in entries (fractional while it turns; a cyclic reel's may leave 0…count, its names go round). */
   pos: number
@@ -226,7 +226,7 @@ class Reels {
       const was = reel.pos
       if (this.step(reel, dt)) moving = true
       // (A reel that has not moved is laid out as it is: whatever else moves one draws it there.)
-      if (reel.pos !== was || reel.pendingDraw) this.draw(reel)
+      if (reel.pos !== was) this.draw(reel)
     }
     if (moving) this.wake()
   }
@@ -263,7 +263,7 @@ class Reels {
       const left = (reel.target - reel.pos) * Math.exp(-reel.rate * dt)
       reel.pos = reel.target - left
       reel.spring.v = reel.rate * left
-      if (Math.abs(left) < 0.035) {
+      if (Math.abs(left) < 0.002) {
         reel.pos = reel.target
         return this.rest(reel)
       }
@@ -271,7 +271,7 @@ class Reels {
     }
     if (reel.motion === 'wheel') {
       reel.wheelIdle += dt
-      const idle = reel.wheelIdle > 0.08
+      const idle = reel.wheelIdle > 0.15
       if (idle) reel.wheelTarget = this.land(reel, reel.wheelTarget)
       const moving = !this.reduced && stepSpring(reel.spring, reel.wheelTarget, DATE_REEL.wheelSpring, dt)
       reel.pos = this.reduced ? this.land(reel, reel.wheelTarget) : reel.spring.x
@@ -313,7 +313,6 @@ class Reels {
     const { row, angle, radius, depth, fade } = DATE_REEL
     const R = radius * row
     const D = depth * R
-    reel.pendingDraw = false
     const base = Math.round(reel.pos)
     const rowIndex = this.land(reel, base)
     const tick = valueAt(reel.spec, rowIndex)
@@ -559,7 +558,6 @@ function ReelRow({
       // A value past a reel that ends (a year typed outside its wheel) holds the reel at its end.
       const want = reel.spec.cyclic ? index(reel.spec, s.value) : Math.max(0, Math.min(reel.spec.count - 1, index(reel.spec, s.value)))
       const current = reel.spec.cyclic ? mod(reel.target, reel.spec.count) : reel.target
-      // Keep an in-flight user selection when focus or the planner clock rerenders the field.
       if (reel.commit && reel.value === s.value) continue
       reel.value = s.value
       if (want === current) continue
@@ -746,8 +744,7 @@ function ReelColumn({
     const { limit, resistance } = DATE_REEL.stretch
     const last = reel.spec.count - 1
     reel.pos = reel.spec.cyclic ? raw : raw < 0 ? -rubberBand(-raw, limit, resistance) : raw > last ? last + rubberBand(raw - last, limit, resistance) : raw
-    reel.pendingDraw = true
-    reels.wake()
+    reels.draw(reel)
   }
 
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
@@ -780,7 +777,7 @@ function ReelColumn({
       // reshaped a little so that it ends there exactly.
       const target = reels.land(reel, reel.pos + v / DATE_REEL.friction)
       const rate = v / (target - reel.pos)
-      if (rate > 1 && rate < 14) {
+      if (rate > 1 && rate < 8) {
         reel.target = target
         reel.rate = rate
         reel.motion = 'glide'
@@ -829,7 +826,7 @@ function ReelColumn({
   // How many days there are and which years follows the date, and on a page built on another day React must find as many
   // elements as it draws, or it throws the page away and draws it all again. So there are always 31 days (those the month
   // does not have are not laid out), and a year may differ from the one it finds.
-  const labels = useMemo(() => Array.from({ length: spec.type === 'year' ? 1 : spec.type === 'day' ? 31 : Math.min(spec.count, 60) }, (_, i) => spec.label(spec.min + i * spec.step)), [spec])
+  const labels = useMemo(() => Array.from({ length: spec.type === 'day' ? 31 : Math.min(spec.count, 400) }, (_, i) => spec.label(spec.min + i * spec.step)), [spec])
   const item = 'absolute inset-x-0 top-1/2 text-center whitespace-nowrap will-change-transform'
   const itemStyle: CSSProperties = { height: DATE_REEL.row, marginTop: -DATE_REEL.row / 2, lineHeight: `${DATE_REEL.row}px`, opacity: 0 }
 
@@ -903,4 +900,3 @@ function reelSegments(reels: Reels): DateInputSegmentData[] {
 }
 
 export default GlassDateReel
-

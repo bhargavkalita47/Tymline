@@ -18,9 +18,9 @@ cp dist/index.html "$tmp/assets/"
 "$TOOLS/aapt2" compile --dir android/res -o "$tmp/res.zip"
 "$TOOLS/aapt2" link -I "$PLATFORM" --manifest "$manifest" --min-sdk-version 26 --target-sdk-version 36 --version-code "${VERSION_CODE:-4}" --version-name "${VERSION_NAME:-0.3.1}" -A "$tmp/assets" -o "$tmp/app.apk" "$tmp/res.zip"
 if [[ -n "${ECJ_JAR:-}" ]]; then
-  java -jar "$ECJ_JAR" -source 1.8 -target 1.8 -proc:none -bootclasspath "$PLATFORM:$TOOLS/core-lambda-stubs.jar" -d "$tmp/classes" android/Main.java
+  java -jar "$ECJ_JAR" -source 1.8 -target 1.8 -proc:none -bootclasspath "$PLATFORM:$TOOLS/core-lambda-stubs.jar" -d "$tmp/classes" android/*.java
 else
-  javac -source 8 -target 8 -bootclasspath "$PLATFORM:$TOOLS/core-lambda-stubs.jar" -d "$tmp/classes" android/Main.java
+  javac -source 8 -target 8 -bootclasspath "$PLATFORM:$TOOLS/core-lambda-stubs.jar" -d "$tmp/classes" android/*.java
 fi
 "$TOOLS/d8" --lib "$PLATFORM" --min-api 26 --output "$tmp/dex" "$tmp"/classes/app/tymline/planner/*.class
 (cd "$tmp/dex" && zip -q "$tmp/app.apk" classes.dex)

@@ -1828,4 +1828,3 @@ export function useGlassPopup({ matchWidth = false, opening = 'stretch', from = 
   popup.setSurface(useGlassSurface(surface, DEFAULT_SURFACE))
   return popup
 }
-

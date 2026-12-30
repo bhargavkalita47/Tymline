@@ -2,7 +2,7 @@ package app.tymline.planner;
 import android.app.*;
 import android.content.*;
 import java.time.*;
-import java.time.temporal.ChronoUnit;
+
 import org.json.*;
 import android.content.Intent;
 import android.os.*;
@@ -15,6 +15,7 @@ public class Main extends Activity {
  protected void onResume(){
   super.onResume();
   visible=this;
+  if(Alerts.prefs(this).contains("marks"))new Thread(()->Alerts.schedule(Main.this,true)).start();
   sync();
  }
  protected void onPause(){visible=null;super.onPause();}
@@ -23,6 +24,10 @@ public class Main extends Activity {
  }
  public void onRequestPermissionsResult(int req,String[] names,int[] results){
   super.onRequestPermissionsResult(req,names,results);
+  if(req==78){
+   if(results.length==0||results[0]!=0)message("Notifications are off. You can enable them in Settings.");
+   sync();
+  }
   if(req==77){
    if(results.length>0&&results[0]==0)Alerts.recording(this);
    else message("Notifications off. Open Tymline to finish recording.");
@@ -53,40 +58,64 @@ public class Main extends Activity {
   static PendingIntent alarm(Context c){
    return PendingIntent.getBroadcast(c,2,new Intent(c,Alerts.class).setAction("remind"),flags);
   }
-  // One inexact wakeup, recalculated from the original local date after each delivery.
+  static ReminderRule rule(JSONObject e)throws Exception{
+   ReminderRule r=new ReminderRule(e.getString("from"),e.optString("until",""),e.getString("unit"),
+       e.optInt("step",1),e.getInt("alert"),e.optInt("minute",540));
+   JSONObject skipped=e.optJSONObject("paid");
+   if(skipped!=null){
+    java.util.Iterator<String> keys=skipped.keys();
+    while(keys.hasNext())r.excluded.add(LocalDate.parse(keys.next()));
+   }
+   JSONArray pauses=e.optJSONArray("breaks");
+   if(pauses!=null)for(int j=0;j<pauses.length();j++){
+    JSONArray span=pauses.getJSONArray(j);
+    r.pauses.add(new LocalDate[]{LocalDate.parse(span.getString(0)),LocalDate.parse(span.getString(1))});
+   }
+   return r;
+  }
+  static void send(Context c,JSONObject e,LocalDate day,long time)throws Exception{
+   String id=e.getString("id");
+   String kind=e.optString("kind","Reminder");
+   String date=day.format(java.time.format.DateTimeFormatter.ofPattern("EEE, d MMM"));
+   String label=kind+" · "+date;
+   if(e.optInt("alert",0)==0)label+=" · "+android.text.format.DateFormat.getTimeFormat(c).format(new java.util.Date(time));
+   Intent open=new Intent(c,Main.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP)
+     .setData(android.net.Uri.parse("tymline:day/"+day)).putExtra("day",day.toString());
+   c.getSystemService(NotificationManager.class).notify(id,2,builder(c,"Reminders")
+     .setContentTitle(e.getString("title")).setContentText(label).setWhen(time)
+     .setContentIntent(PendingIntent.getActivity(c,2,open,flags)).setAutoCancel(true).build());
+  }
+  // One wakeup covers simultaneous alerts. Preserve a pending late wakeup on unrelated edits.
   static synchronized void schedule(Context c,boolean fire){
    AlarmManager am=c.getSystemService(AlarmManager.class);
    SharedPreferences p=prefs(c);
-   long now=System.currentTimeMillis(),after=fire?p.getLong("next",now):now,next=Long.MAX_VALUE;
-   try{
-    JSONArray events=new JSONArray(p.getString("marks","[]"));
-    for(int i=0;i<events.length();i++){
-     JSONObject e=events.getJSONObject(i);
-     if(e.isNull("alert"))continue;
-     int lead=e.getInt("alert"),step=e.optInt("step",1);
-     String unit=e.getString("unit");
-     LocalDate base=LocalDate.parse(e.getString("from"));
-     LocalDate today=Instant.ofEpochMilli(after).atZone(ZoneId.systemDefault()).toLocalDate().plusDays(lead);
-     ChronoUnit u=unit.equals("year")?ChronoUnit.YEARS:unit.equals("month")?ChronoUnit.MONTHS:unit.equals("week")?ChronoUnit.WEEKS:ChronoUnit.DAYS;
-     if(step<1)continue;
-     long k=unit.equals("once")?0:Math.max(0,u.between(base,today)/step-1);
-     JSONObject paid=e.optJSONObject("paid");
-     for(int j=0;j<6+(paid==null?0:paid.length());j++,k++){
-      LocalDate d=base.plus(k*step,u);
-      long at=d.minusDays(lead).atTime(9,0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-      if(at>=after&&(paid==null||!paid.has(d.toString()))){
-       if(at>now){next=Math.min(next,at);break;}
-       if(fire)try{
-        c.getSystemService(NotificationManager.class).notify(e.getString("id"),2,builder(c,"Reminders").setContentTitle(e.getString("title")).setContentText(d.toString()).setAutoCancel(true).build());
-       }catch(SecurityException ignored){}
-      }
-      if(unit.equals("once"))break;
-     }
+   long now=System.currentTimeMillis(),pending=p.getLong("next",Long.MAX_VALUE),next=Long.MAX_VALUE;
+   long after=fire&&pending<=now?Math.max(now-6*3600000L,pending-1):now;
+   ZoneId zone=ZoneId.systemDefault();
+   JSONArray events;
+   try{events=new JSONArray(p.getString("marks","[]"));}catch(Exception ex){return;}
+   for(int i=0;i<events.length();i++)try{
+    JSONObject e=events.getJSONObject(i);
+    if(e.isNull("alert"))continue;
+    ReminderRule r=rule(e);
+    LocalDate d=r.next(after,zone);
+    if(d==null)continue;
+    long at=r.at(d,zone);
+    if(at<=now){
+     try{send(c,e,d,at);}catch(SecurityException ignored){}
+     d=r.next(now,zone);
+     if(d==null)continue;
+     at=r.at(d,zone);
     }
-   }catch(Exception ignored){}
+    next=Math.min(next,at);
+   }catch(Exception badRow){android.util.Log.w("Tymline","Skipped invalid reminder");}
    p.edit().putLong("next",next).apply();
-   if(next==Long.MAX_VALUE)am.cancel(alarm(c));
-   else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next,alarm(c));
+   if(next==Long.MAX_VALUE){am.cancel(alarm(c));return;}
+   if(Build.VERSION.SDK_INT<31||am.canScheduleExactAlarms()){
+    try{am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next,alarm(c));return;}
+    catch(SecurityException ignored){}
+   }
+   am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next,alarm(c));
   }
   public void onReceive(Context c,Intent i){
    String action=i.getAction();
@@ -103,9 +132,18 @@ public class Main extends Activity {
    }
   }
  }
+ final java.util.concurrent.atomic.AtomicReference<String> destination=new java.util.concurrent.atomic.AtomicReference<>("");
+ void readDay(Intent i){
+  try{
+   String d=i.getStringExtra("day");
+   if(d!=null&&d.length()==10)destination.set(LocalDate.parse(d).toString());
+  }catch(Exception ignored){}
+ }
+ protected void onNewIntent(Intent i){super.onNewIntent(i);readDay(i);sync();}
  WebView page;
  public void onCreate(Bundle b){
   super.onCreate(b);
+  if(b==null)readDay(getIntent());
   FrameLayout frame=new FrameLayout(this);
   frame.setBackgroundColor(0xff0d0e12);
   if(Build.VERSION.SDK_INT>=30){
@@ -124,6 +162,46 @@ public class Main extends Activity {
   prefs.setAllowFileAccess(false);prefs.setAllowContentAccess(false);prefs.setBlockNetworkLoads(true);
   // Local page only. File access requires the Android document picker.
   page.addJavascriptInterface(new Object(){
+   @JavascriptInterface public String alertStatus(){
+    NotificationManager nm=getSystemService(NotificationManager.class);
+    if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
+     return Alerts.prefs(Main.this).getBoolean("asked",false)?"blocked":"ask";
+    NotificationChannel ch=nm.getNotificationChannel("Reminders");
+    return nm.areNotificationsEnabled()&&(ch==null||ch.getImportance()!=0)?"ok":"blocked";
+   }
+   @JavascriptInterface public void requestAlerts(){
+    page.post(()->{
+     if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){
+      Alerts.prefs(Main.this).edit().putBoolean("asked",true).apply();
+      requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},78);
+     }
+    });
+   }
+   @JavascriptInterface public boolean precise(){
+    return Build.VERSION.SDK_INT<31||getSystemService(AlarmManager.class).canScheduleExactAlarms();
+   }
+   @JavascriptInterface public void openTiming(){
+    page.post(()->{
+     if(Build.VERSION.SDK_INT>=31)try{
+      startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+          android.net.Uri.parse("package:"+getPackageName())));
+     }catch(Exception ex){message("Open Alarms & reminders in Android settings.");}
+    });
+   }
+   @JavascriptInterface public void openAlerts(){
+    page.post(()->{
+     try{startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+       .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName()));}
+     catch(Exception ex){message("Open Android settings and allow notifications for Tymline Mobile.");}
+    });
+   }
+   @JavascriptInterface public String requestedDay(){
+    return destination.getAndSet("");
+   }
+   @JavascriptInterface public void refreshAlerts(){
+    if(Alerts.prefs(Main.this).getLong("next",Long.MAX_VALUE)<=System.currentTimeMillis())
+     new Thread(()->Alerts.schedule(Main.this,true)).start();
+   }
    @JavascriptInterface public void permission(){
     page.post(()->{
      if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
@@ -142,7 +220,7 @@ public class Main extends Activity {
     SharedPreferences p=Alerts.prefs(Main.this);
     if(marks.equals(p.getString("marks","[]")))return;
     p.edit().putString("marks",marks).apply();
-    new Thread(()->Alerts.schedule(Main.this,false)).start();
+    new Thread(()->Alerts.schedule(Main.this,true)).start();
    }
    @JavascriptInterface public void pulse(int kind){
     page.post(()->{

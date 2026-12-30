@@ -1,4 +1,4 @@
-import {Card,Finish,GlassToggle} from './components/liquid-glass/finish'
+import {Card,Tabs} from './components/liquid-glass/finish'
 import {useMemo,useState} from 'react'
 import {report,rings,amount} from './life.mjs'
 import {colors,pretty,duration,shift,month} from './model.mjs'
@@ -13,7 +13,7 @@ export function Trends({state,day,today,now}){
   const bar=(title,n,color,max)=><div style={{'--tone':color}}><div className="life-line"><span>{title}</span>{fmt(n)}</div><div className="measure"><i style={{width:100*n/Math.max(max,1)+'%'}}/></div></div>
   const max=Math.max(r.planned,r.actual)
   return <Card className="metric trends">
-    <div className="segment">{['Day','Week','Month','Year'].map(v=><button key={v} aria-pressed={v===period} onClick={()=>choose(v)}>{v}</button>)}</div>
+    <Tabs className="plan-tabs" aria-label="Report period" size="sm" options={['Day','Week','Month','Year'].map(value=>({value,label:value}))} value={period} onValueChange={choose}/>
     <h3>{pretty(r.first,{month:'short',day:'numeric'})}{r.first!==r.last?' – '+pretty(r.last,{month:'short',day:'numeric',year:'numeric'}):''}</h3>
     {bar('Planned',r.planned,'var(--accent)',max)}
     {bar('Recorded',r.actual,'#ad9aff',max)}

@@ -1,4 +1,4 @@
-import {Card,Finish,GlassToggle} from './components/liquid-glass/finish'
+import {Card,Finish,Checkbox,Button} from './components/liquid-glass/finish'
 import {GlassSearch} from './components/liquid-glass/glass-search'
 import {useOutside,Confirm} from './controls.jsx'
 import {useState,useLayoutEffect,useRef} from 'react'
@@ -15,7 +15,7 @@ function Block({block:b,change,keyboard,focus,menu}){
   },[b.text,b.kind])
   return <div className={'block '+b.kind+(b.checked&&b.kind==='todo'?' checked':'')}>
     <button type="button" className="more" aria-label="Block options" onClick={menu}><Ellipsis size={17}/></button>
-    {b.kind==='todo'&&<button className="todo-check" aria-pressed={b.checked} aria-label="Toggle to-do" onClick={()=>change({checked:!b.checked})}>{b.checked&&<Check size={14}/>}</button>}
+    {b.kind==='todo'&&<div className="complete-task"><Checkbox label="Toggle to-do" theme="dark" checked={!!b.checked} onChange={checked=>change({checked})}/></div>}
     {b.kind==='bullet'&&<b>•</b>}
     {b.kind==='divider'?<hr/>:<textarea ref={ref} rows={1} id={'block-'+b.id} aria-label={formats[b.kind][1]+' block'} placeholder={placeholder[b.kind]}
       value={b.text} onFocus={focus} onKeyDown={keyboard} onChange={e=>change({text:e.target.value})}/>}
@@ -120,7 +120,7 @@ export function Editor({base,update,close,remove,persisted}){
       </div>}
       <div className="tool-row"><button aria-label="Insert block" onClick={()=>insert()}><Plus/></button>
         {Object.entries(formats).slice(0,5).map(([id,[Icon,name]])=><button aria-label={name} key={id} aria-pressed={blocks[active].kind===id} onMouseDown={e=>e.preventDefault()} onClick={()=>format(id)}><Icon size={20}/></button>)}
-        <button className="finish" onClick={close}>Done</button></div>
+        <Button material="tinted" className="finish" onClick={close}>Done</Button></div>
     </div>
   </div>
 }
@@ -132,9 +132,9 @@ export function Journal({rewards,notes,day,open,setDay}){
     return {value:n.id,label:n.title.trim()||body,description:pretty(n.day),keywords:[body]}
   })
   const selected=filtered.filter(n=>n.day===day),other=filtered.filter(n=>n.day!==day)
-  const preview=n=><button className="note-card" key={n.id} onClick={() =>{setDay(n.day);open(n)}} data-glass-host=""><Finish/>
+  const preview=n=><Card className="note-card" key={n.id}><button onClick={() =>{setDay(n.day);open(n)}}>
     <small>{pretty(n.day,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</small>
-    {n.title.trim()&&<h3>{n.title}</h3>}<p>{n.blocks.map(b=>b.text).filter(Boolean).join(' · ')}</p></button>
+    {n.title.trim()&&<h3>{n.title}</h3>}<p>{n.blocks.map(b=>b.text).filter(Boolean).join(' · ')}</p></button></Card>
   return <div className="journal">
     <div className="journal-score">{rewards.points} points · {rewards.streak} day streak</div>
     <GlassSearch className="journal-search" label="Search entries" placeholder="Search entries" surface="hybrid"

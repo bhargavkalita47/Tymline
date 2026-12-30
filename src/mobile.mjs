@@ -19,6 +19,7 @@ if(native){
 }
 const record=x=>x&&typeof x==='object'&&!Array.isArray(x)
 const day=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))
+const minute=n=>Number.isInteger(n)&&n>=0&&n<1440
 const text=x=>typeof x==='string'
 const id=x=>text(x)&&/^[a-zA-Z0-9_-]{1,128}$/.test(x)&&!(x in Object.prototype)
 export function parseBackup(raw){
@@ -34,8 +35,10 @@ export function parseBackup(raw){
     (b.activities!=null&&!rows(b.activities,t=>live(t)&&Number.isSafeInteger(t.end)&&t.end>t.start&&Number.isFinite(+new Date(t.end))))||
     (b.marks!=null&&!rows(b.marks,m=>named(m)&&day(m.from)&&text(m.kind)&&amount(m.amount)&&
       ['once','day','week','month','year'].includes(m.unit)&&Number.isInteger(m.step)&&m.step>0&&m.step<=365&&
+      (m.minute==null||minute(m.minute))&&
       [null,0,1,2,3,7,14].includes(m.alert)&&map(m.paid,v=>record(v)&&day(v.on)&&amount(v.amount))))||
     !rows(b.tasks,t=>id(t.id)&&text(t.title)&&day(t.from)&&rows(t.days,n=>Number.isInteger(n)&&n>=0&&n<7)
+      &&(t.notify==null||typeof t.notify==="boolean")&&(t.notifyTime==null||minute(t.notifyTime))
       &&(t.time===null||Number.isInteger(t.time)&&t.time>=0&&t.time<1440)
       &&Number.isInteger(t.len)&&t.len>=5&&t.len<=1440&&Number.isInteger(t.color)
       &&(!t.breaks||rows(t.breaks,p=>Array.isArray(p)&&p.length===2&&p.every(day)))

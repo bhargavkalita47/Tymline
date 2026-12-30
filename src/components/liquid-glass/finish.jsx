@@ -1,20 +1,11 @@
-import {memo} from 'react'
 import {GlassLayer} from './glass-layer'
-import {GlassCard} from './glass-card'
+export {GlassCard as Card} from './glass-card'
+export {GlassButton as Button} from './glass-button'
+export {GlassInput as Input} from './glass-input'
+export {Checkbox} from './controls/Checkbox'
+export {Switch} from './controls/Switch'
+export {GlassTabs as Tabs} from './glass-tabs'
 
-export const Finish=memo(function Finish({tinted=false,floating=false}){
-  return <GlassLayer surface="hybrid" material={tinted?'tinted':'clear'} floating={floating}/>
-})
-export const Card=GlassCard
-export function GlassToggle({on}){
-  return <i className="glass-track" aria-hidden="true">
-    <span className="glass-knob" data-glass-host=""><Finish tinted/></span>
-  </i>
-}
-
-import {surfaceCard} from './glass-popup'
-import {PANEL_DARK} from './glass-surface'
-const panel=surfaceCard(PANEL_DARK.controls)
-export function Panel(props){
-  return <GlassCard {...panel} {...props}/>
+export function Finish({tinted=false,floating=false}){
+  return <GlassLayer material={tinted?'tinted':'clear'} floating={floating}/>
 }

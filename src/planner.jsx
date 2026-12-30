@@ -1,4 +1,6 @@
-import {Card,Finish,GlassToggle} from './components/liquid-glass/finish'
+import {RingKey} from './pieces'
+import {Bell} from 'lucide-react'
+import {Card,Finish,Button,Checkbox} from './components/liquid-glass/finish'
 import {Marks} from './marks.jsx'
 import {Hub} from './recording.jsx'
 import {rings,ring,marksOn,allocation,dayRows} from './life.mjs'
@@ -57,7 +59,7 @@ export const Week=memo(function Week({day,today,setDay,reset}){
   },[day,reset,setDay])
   return <div className="week">
     <button className="round" aria-label="Previous week" onClick={()=>setDay(shift(day,-7))}><ChevronLeft/></button>
-    <div className="date-window"><div className="date-strip" ref={strip}>{range(91).map(i=>{
+    <div className="date-window"><span className="week-focus" aria-hidden="true" data-glass-host=""><Finish tinted/></span><div className="date-strip" ref={strip}>{range(91).map(i=>{
       const d=shift(day,i-45)
       return <button aria-label={pretty(d)} aria-pressed={d===day} key={i} className={'day '+(d===today?'current':'')} onClick={()=>setDay(d)}>
         <small>{weekdays[date(d).getDay()]}</small><b>{date(d).getDate()}</b>
@@ -81,7 +83,7 @@ const angle=(e,svg)=>{
   return (Math.atan2(e.clientX-r.x-r.width/2,r.y+r.height/2-e.clientY)*720/Math.PI+1440)%1440
 }
 
-export function Dial({tasks,day,today,now,state,edit,save,toast}){
+export function Dial({tasks,day,today,now,state,edit,save,toast,open}){
   const [selected,select]=useState(null)
   const [demo,preview]=useState(null)
   const drag=useRef(), svg=useRef()
@@ -143,7 +145,7 @@ export function Dial({tasks,day,today,now,state,edit,save,toast}){
   const content=<>
         {day===today?<><DayIcon size={23} className="day-icon"/><div className="clock">{dialTime[0]}<small>{dialTime[1]}</small></div></>:<><CalendarDays size={22} className="day-icon"/><div className="clock other">{pretty(day,{month:'short',day:'numeric'})}</div></>}
         {stats.count>0?<><span className="count">{stats.done} of {stats.count} done</span>
-        <div className="mini-meter">{range(Math.min(16,stats.count)).map(i=><i key={i} style={{background:i<Math.round(stats.pct*Math.min(16,stats.count)/100)?'var(--accent)':''}}/>)}</div></>:planned.length>0?<span className="count">{planned.length} {planned.length===1?'event':'events'}</span>:null}
+        <div className="mini-meter">{range(Math.min(16,stats.count)).map(i=><i key={i} style={{background:i<Math.round(stats.pct*Math.min(16,stats.count)/100)?'var(--accent)':''}}/>)}</div></>:planned.length>0?<span className="count">{planned.length} {planned.length===1?'plan':'plans'}</span>:null}
   </>
   return <div className="dial-area">
     <div className="dial">
@@ -192,8 +194,14 @@ export function Dial({tasks,day,today,now,state,edit,save,toast}){
       </button>:day===today?<Hub {...{state,save,toast}}>{content}</Hub>:<div className="hub">{content}
       </div>}
     </div>
+    <div className="key-row">
+      {layout.map(({id})=><button key={id} aria-label={['Add time block to outer ring','Add task to middle ring','How to record on the inner ring'][id]} onClick={()=>{
+        if(id===2)toast(day!==today?'Go to today and tap the time to record':state.running?'Tap Stop in the centre to finish':'Inner ring · Tap the time, then Start activity')
+        else open(id===0?'block':'new')
+      }}><RingKey index={id}/>{['Blocks','Tasks','Recorded'][id]}</button>)}
+    </div>
     {focus?<button className="hint" onClick={()=>select(null)} aria-label="Close"><X size={15}/> Close</button>:
-      day===today&&!state.running&&!state.activities?.length&&!planned.length?<div className="summary"><span>Tap the time to record an activity</span></div>:
+      day===today&&!state.running&&!state.activities?.length&&!planned.length?<div className="summary"><span>Tap the time to record on the inner ring</span></div>:
       planned.length>0&&<div className="summary">
         {stats.duration>0&&<span><Clock3/>{duration(stats.duration)} planned</span>}
         {stats.duration>0&&stats.count>0&&<i/>}
@@ -207,10 +215,10 @@ const TaskRow=memo(function TaskRow({t,mark,edit,full}){
   const click=useRef(0)
   const timed=t.time!=null
   const [time,period]=timed?clock(Math.floor(t.time),full).split(' '):[]
-  const meta=[t.actual?t.live?'Recording':'Recorded':t.major?'Routine':t.event?'Event':'',timed?(t.len<1?Math.floor(t.len*60)+'s':duration(Math.round(t.len))):''].filter(Boolean).join(' · ')
+  const meta=[t.actual?t.live?'Recording':'Recorded':t.major?'Outer · Block':t.event?'Middle · Event':timed?'Middle · Task':'',timed?(t.len<1?Math.floor(t.len*60)+'s':duration(Math.round(t.len))):''].filter(Boolean).join(' · ')
   const color=colors[t.color]
   function pointerDown(e){
-    if(t.event||e.button!==0)return
+    if(t.event||e.button!==0||e.target.closest(".complete-task"))return
     ref.current={x:e.clientX,y:e.clientY,id:e.pointerId}
   }
   function pointerMove(e){
@@ -245,20 +253,18 @@ const TaskRow=memo(function TaskRow({t,mark,edit,full}){
       <Card className="task-card" style={{transform:'translateX('+offset+'px)',transition:offset?'none':undefined}}>
         <button className="task-main" onClick={()=>edit(t)}><i className="color-bar"/>
           <span><strong>{t.title}</strong>
-          {meta&&<small>{meta}</small>}</span>
+          {(meta||t.notify)&&<small>{meta}{t.notify&&!t.done&&<span className="bell"><Bell size={13} aria-label="Notification enabled"/>{!timed&&clock(t.notifyTime??540,full)}</span>}</small>}</span>
         </button>
-        {!t.event&&<button className="tick" onClick={()=>mark(t,!t.done)} aria-label={(t.done?'Mark undone: ':'Mark done: ')+t.title} aria-pressed={t.done}>
-          <span>{t.done&&<Check size={16} strokeWidth={3}/>}</span>
-        </button>}
+        {!t.event&&<div className="complete-task"><Checkbox theme="dark" label={'Complete '+t.title} shape="circle" color="#488aff" checked={!!t.done} onChange={on=>mark(t,on)}/></div>}
       </Card>
     </div>
   </div>
 })
 export function Timeline(props){
   const {tasks,add,state,save,filter,setFilter,calendar}=props
-  const layout=visibleLayout(state.prefs.hidden)
+  const layout=visibleLayout(calendar?[]:state.prefs.hidden)
   const hidden=[0,1,2].filter(i=>!layout.some(v=>v.id===i))
-  const items=tasks.filter(t=>!hidden.includes(ring(t)))
+  const items=tasks.filter(t=>t.time===null||!hidden.includes(ring(t)))
   const updateRings=hidden=>save(s=>({...s,prefs:{...s.prefs,hidden}}))
   function byStatus(value){
     if(value!=='All'&&hidden.includes(1))updateRings(hidden.filter(i=>i!==1))
@@ -266,38 +272,76 @@ export function Timeline(props){
   }
   const rows=timed=>items.filter(t=>(t.time!=null)===timed).map(t=><TaskRow key={t.id} t={t} mark={props.mark} edit={props.edit} full={props.full}/>)
   const flexible=rows(false)
+  const reminders=marksOn(state,props.day)
   return <section className="timeline">
-    {calendar&&!tasks.length&&filter==='All'?<p className="calendar-empty">{marksOn(state,props.day).length?'':'Choose a date, then tap + to add a plan or reminder.'}</p>:<div className="section-title"><h2>Timeline</h2>
+    {!calendar&&reminders.length>0&&<div className="day-reminders"><Marks {...props} monthly={false}/></div>}
+    {calendar?!tasks.length&&!reminders.length&&<Button className="calendar-empty" onClick={()=>props.open('choose')}><Plus size={16}/>Add your first plan for this day</Button>:
+    <div className="section-title"><h2>Timeline</h2>
       <Filter value={filter} set={byStatus} hidden={hidden} toggle={i=>{setFilter('All');updateRings(changeRings(hidden,i))}}/></div>}
     {rows(true)}
     {flexible.length>0&&<><h3 className="anytime">Anytime</h3>{flexible}</>}
-    {!items.length&&(!calendar||filter!=='All'||tasks.length>0)&&<div className="empty" data-glass-host=""><Finish/><CircleCheck/><h3>{filter!=='All'?filter==='Completed'?'No completed tasks':'No tasks left':tasks.length?'No items in these rings':'Nothing planned'}</h3>
-      {tasks.length||filter!=='All'?<button onClick={()=>{setFilter('All');save({...state,prefs:{...state.prefs,hidden:[]}})}}>Show all tasks</button>:!calendar&&<button onClick={()=>add(false)}>Add your first task</button>}</div>}
+    {!items.length&&(!calendar||filter!=='All'||tasks.length>0)&&<Card className="empty"><CircleCheck/><h3>{filter!=='All'?filter==='Completed'?'No completed tasks':'No tasks left':tasks.length?'No items in these rings':reminders.length?'No tasks scheduled':'Nothing planned'}</h3>
+      {tasks.length||filter!=='All'?<button onClick={()=>{setFilter('All');save({...state,prefs:{...state.prefs,hidden:[]}})}}>Show all tasks</button>:!calendar&&<Button onClick={()=>props.open('choose')}>Add your first plan</Button>}</Card>}
     {!calendar&&!!items.length&&<button className="add-line" onClick={()=>add(true)}><Plus size={18}/>Add a task without a time</button>}
   </section>
 }
+const codes=[
+  ['plan','Schedule','#7cb5ff'],['due','Bills','#ffb575'],['mark','Reminders','#d3abff'],['note','Journal','#61e2c4']
+]
+function signals(state,d){
+  const rows=dayRows(state,d), marks=marksOn(state,d)
+  const entries=state.notes.filter(n=>n.day===d).length
+  const bills=marks.filter(e=>e.payment)
+  const other=marks.length-bills.length+(state.marked?.[d]?1:0)
+  return {rows,marks,bills,entries,counts:[rows.length,bills.length,other,entries]}
+}
 export function Calendar({open,state,save,day,today,setDay,goto,note,children}){
-  const start=monday(day.slice(0,8)+'01')
+  const first=day.slice(0,8)+'01',start=monday(first)
+  const end=month(first,1)
+  const count=Math.ceil((Date.parse(end)-Date.parse(start))/604800000)*7
+  const {rows,bills,entries,counts}=signals(state,day)
+  const {done,count:tasks}=total(rows)
+  const recorded=rows.filter(t=>t.actual).length,planned=rows.length-recorded
+  const summary=[
+    planned?(planned===1?'1 plan':planned+' plans'):'',
+    recorded?recorded+(recorded===1?' recording':' recordings'):'',
+    tasks?done+'/'+tasks+' done':'',
+    bills.length?bills.every(e=>e.paid[day])?'Bills paid':bills.filter(e=>!e.paid[day]).length+' unpaid':'',
+    counts[2]?counts[2]+(counts[2]===1?' reminder':' reminders'):''
+  ].filter(Boolean).join(' · ')
   return <div className="columns calendar">
     <Card className="calendar-box">
       <div className="section-title">
-        <DateInput day={day} setDay={setDay}><h2>{pretty(day,{month:'long',year:'numeric'})}</h2><ChevronDown size={17}/></DateInput>
-        <div className="row"><button aria-label="Previous month" className="round" onClick={()=>setDay(month(day,-1))} data-glass-host=""><Finish/><ChevronLeft/></button>
-        <button aria-label="Next month" className="round" onClick={()=>setDay(month(day,1))} data-glass-host=""><Finish/><ChevronRight/></button></div>
+        <DateInput day={day} setDay={setDay}><h2>{pretty(day,{month:'long',year:'numeric'})}</h2><ChevronDown size={16}/></DateInput>
+        <div className="row">{[-1,1].map(n=><Button key={n} aria-label={n<0?'Previous month':'Next month'} className="round cap" onClick={()=>setDay(month(day,n))}>{n<0?<ChevronLeft/>:<ChevronRight/>}</Button>)}</div>
       </div>
       <div className="grid-month">
         {range(7).map(i=><small key={i}>{weekdays[(i+1)%7]}</small>)}
-        {range(42).map(i=>{
-          const d=shift(start,i),planned=dayRows(state,d),marks=marksOn(state,d),journal=state.notes.some(n=>n.day===d)
-          return <button key={d} className={(day.slice(0,7)!==d.slice(0,7)?'muted ':'')+(d===today?'current':'')} aria-pressed={day===d} aria-label={pretty(d)} onClick={()=>setDay(d)}>
-            {(state.marked?.[d]||marks.length>0)&&<Star style={{color:colors[marks[0]?.color]}} className="date-star" fill="currentColor" size={10}/>}{date(d).getDate()}<span className="dots">{planned.length>0&&(planned.every(t=>t.done)?<Check size={12}/>:Array.from(new Set(planned.map(t=>t.color))).slice(0,3).map(c=><i key={c} style={{background:colors[c]}}/>))}
-            {journal&&<i className="entry"/>}</span></button>
+        {range(count).map(i=>{
+          const d=shift(start,i),{counts}=signals(state,d)
+          const info=codes.flatMap(([,name],j)=>counts[j]?[name+' '+counts[j]]:[])
+          return <button key={d} className={(d<first||d>=end?'muted ':'')+(d===today?'current':'')}
+            data-glass-host={day===d?"":undefined} aria-current={d===today?'date':undefined} aria-pressed={day===d}
+            aria-label={[pretty(d),...info].join(', ')} onClick={()=>setDay(d)}>
+            {day===d&&<Finish tinted/>}{date(d).getDate()}<span className="dots">{codes.map(([id,,color],j)=>counts[j]>0&&<i key={id} style={{background:color}}/>)}</span>
+          </button>
         })}
       </div>
-      <div className="section-title day-chosen"><button onClick={()=>goto('day')}>{pretty(day,{weekday:'short',day:'numeric',month:'short'})} <ArrowUpRight size={16}/></button>
-      {state.marked?.[day]&&<button className="mark-date" onClick={()=>save(markDate(state,day))}>Remove star</button>}
-      <button onClick={note}>Journal</button></div>
+      <div className="calendar-key">{codes.map(([id,name,color])=><span key={id}><i style={{background:color}}/>{name}</span>)}</div>
+    </Card>
+    <section className="agenda">
+      <div className="section-title">
+        <h2>{(day===today?'Today, ':'')+pretty(day,day===today?{day:'numeric',month:'short'}:{weekday:'short',day:'numeric',month:'short'})}</h2>
+        <Button size="sm" onClick={()=>open('choose')}><Plus size={15}/>Add</Button>
+      </div>
+      <small aria-live="polite">{summary||(entries?'Journal only':'Nothing scheduled')}</small>
+      <div className="agenda-actions">
+        <button onClick={()=>{if(state.prefs.hidden?.length)save(s=>({...s,prefs:{...s.prefs,hidden:[]}}));goto('day')}}><Clock3 size={15}/>View dial</button>
+        <button onClick={note}><NotebookPen size={15}/>{entries?'Journal ('+entries+')':'Write note'}</button>
+        {state.marked?.[day]&&<button onClick={()=>save(markDate(state,day))}>Remove star</button>}
+      </div>
       <Marks {...{state,day,save,today,open,setDay}}/>
-    </Card>{children}
+      {children}
+    </section>
   </div>
 }

@@ -292,8 +292,6 @@ export type GlassLens = {
 }
 
 export type GlassView = {
-  /** Draw the material once, with no per-pointer highlight pass. */
-  stationary?: boolean
   canvas: HTMLCanvasElement
   ctx: CanvasRenderingContext2D
   dirty: boolean
@@ -2389,7 +2387,6 @@ void main() {
 `
 
 function createEngine(): GlassEngine | null {
-  const ratioLimit = matchMedia("(pointer: coarse)").matches ? 1.5 : 2
   const glCanvas = document.createElement('canvas')
   const gl = glCanvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false })
   if (!gl) return null
@@ -3862,7 +3859,7 @@ function createEngine(): GlassEngine | null {
       // (One that waits for its first drawing waits for a program that has this too.)
       const e = found.length ? early.get(a.v) : undefined
       if (e) {
-        e.need = needOf(a.m, true, passOf(a.m, Math.min(window.devicePixelRatio || 1, ratioLimit)) > 0)
+        e.need = needOf(a.m, true, passOf(a.m, Math.min(window.devicePixelRatio || 1, 2)) > 0)
         if (!awaited(e.need) && start(e.need)) gl.flush()
       }
       const values: number[] = []
@@ -4101,7 +4098,7 @@ function createEngine(): GlassEngine | null {
       hurried = v.dirty = true
       return wake()
     }
-    const dpr = Math.min(window.devicePixelRatio || 1, ratioLimit)
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
     if (released.has(v) && waitsOn(v, needOf(m, v.button === true && !!nears.get(v)?.length, passOf(m, dpr) > 0))) return
     // The canvas's box is written only when it changes.
     const box = `${m.left}|${m.top}|${m.width}|${m.height}`
@@ -4730,7 +4727,7 @@ function createEngine(): GlassEngine | null {
         }
       }
       const spared = slid && !relight && untouched(v)
-      const light = !v.stationary && (relight || (slid && !spared))
+      const light = relight || (slid && !spared)
       // (A button is measured against the others all the same: one of them may have been moved.)
       if (spared && melts) regroup = true
       if (moving || glowing || v.dirty || again || light || fading) {
