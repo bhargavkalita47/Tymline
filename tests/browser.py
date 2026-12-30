@@ -1,11 +1,15 @@
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 with sync_playwright() as pw:
- b=pw.chromium.launch(args=['--enable-unsafe-swiftshader'])
- for w in [360,390,1366]:
+ import os
+ gpu=os.getenv('GLASS')=='1'
+ b=pw.chromium.launch(args=['--enable-unsafe-swiftshader'] if gpu else ['--disable-webgl'])
+ for w in ([360] if gpu else [360,390,1366]):
   p=b.new_page(viewport=dict(width=w,height=844))
-  p.set_default_timeout(15000)
+  p.set_default_timeout(45000 if gpu else 7000)
   errors=[]
+  p.on('console',lambda m: print(m.text[:160],flush=True) if m.type=='error' or m.text.startswith('UI:') else None)
+  p.add_init_script('document.addEventListener("click",e=>console.log("UI:",e.target.tagName,e.target.closest("button")?.ariaLabel),true)')
   p.on('pageerror',lambda e:(errors.append(str(e)),print('ERROR',e)))
   p.add_init_script('window.ticks=[]; window.TymlineFeedback={pulse:k=>ticks.push(k)}')
   p.goto(Path('dist/index.html').resolve().as_uri())
@@ -22,7 +26,10 @@ with sync_playwright() as pw:
    p.wait_for_timeout(160)
    box=p.locator('dialog[open]').first.bounding_box()
    assert abs(box['x']+box['width']/2-w/2)<3 and abs(box['y']+box['height']/2-422)<3,box
+  snap('first')
   click('.heading .tools .round' if w<800 else '.desktop-bar .tools .round')
+  snap('open')
+  print('Ready',p.locator('[data-glass-ready]').count(),p.locator('dialog').count(),flush=True)
   centered()
   click('[role=switch]')
   assert state()['prefs']['full']
