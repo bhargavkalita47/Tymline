@@ -134,13 +134,7 @@ export function Dial({tasks,day,today,now,state,edit,save}){
         <div className="mini-meter">{range(Math.min(16,stats.count)).map(i=><i key={i} style={{background:i<Math.round(stats.pct*Math.min(16,stats.count)/100)?'var(--lime)':''}}/>)}</div>
       </div>}
     </div>
-    {focus?<div className="duration-control" style={{'--color':colors[focus.color]}}>
-      <label htmlFor="duration">Duration</label>
-      <input id="duration" type="range" min="5" max={1440-focus.time} step="1" value={focus.len}
-        aria-valuetext={duration(focus.len)} onChange={e=>commit(focus,{...focus,len:e.target.valueAsNumber})}/>
-      <output htmlFor="duration">{duration(focus.len)}</output>
-      <button aria-label="Close" onClick={()=>select(null)}><X size={18}/></button>
-    </div>:
+    {focus?<button className="hint" onClick={()=>select(null)} aria-label="Close"><X size={15}/> Close</button>:
       <div className="summary"><span><Clock3/>{duration(stats.duration)} planned</span><i/><span><CircleCheck/>{stats.count-stats.done} left</span></div>}
   </div>
 }
