@@ -1,3 +1,4 @@
+import {dismissTop} from './controls.jsx'
 import {useEffect,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {ChartNoAxesColumn,CalendarDays,ChevronDown,Flame,Plus,Clock4,BookOpen,Settings} from 'lucide-react'
@@ -64,6 +65,7 @@ function App(){
   },[now,sheet,editor])
   useEffect(()=>{
     window.goBack=()=>{
+      if(dismissTop())return true
       if(sheet)close()
       else if(editor)finish()
       else if(tab!=='day')goto('day')
@@ -71,7 +73,7 @@ function App(){
       else return false
       return true
     }
-    const escape=e=>{if(e.key==='Escape'&&!sheet)window.goBack()}
+    const escape=e=>{if(e.key==='Escape'&&dismissTop()){e.preventDefault();return}if(e.key==='Escape'&&!sheet)window.goBack()}
     window.addEventListener('keydown',escape)
     return ()=>window.removeEventListener('keydown',escape)
   },[sheet,tab,editor,day,today])

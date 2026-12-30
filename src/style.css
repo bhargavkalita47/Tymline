@@ -37,8 +37,6 @@ main{padding-top:28px;animation:appear .25s ease-out}
 .heading>.section-title{padding-left:5px}
 .heading .date-pick{margin-top:5px;color:var(--muted);font-size:15px;letter-spacing:-.025em}
 .date-pick,.filter{position:relative;display:inline-flex;align-items:center;gap:6px}
-.date-pick input,.filter select{position:absolute;inset:0;opacity:0;cursor:pointer;height:100%;width:100%;min-width:0}
-.date-pick input::-webkit-calendar-picker-indicator{width:100%;height:100%;position:absolute;inset:0;cursor:pointer}
 .back-today{background:#c2f96b17;color:var(--lime);font-size:12px;border-radius:20px;padding:6px 12px}
 .week{display:grid;grid-template-columns:26px repeat(7,minmax(0,1fr)) 26px;align-items:center;gap:5px}
 .week .round{background:none;color:var(--muted);min-width:0}
@@ -123,7 +121,7 @@ dialog::backdrop{background:#04050aad;backdrop-filter:blur(7px)}
 .sheet p{font-size:14px;color:var(--muted);line-height:1.55;white-space:pre-line;overflow-wrap:anywhere}
 .sheet form{display:flex;flex-direction:column;gap:14px}
 .sheet label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted);flex:1;min-width:0}
-.sheet input,.sheet textarea,.sheet select{width:100%;min-width:0;background:#282932;color:var(--ink);font-size:16px;min-height:47px;padding:10px 12px;border-radius:13px}
+.sheet input,.sheet textarea{width:100%;min-width:0;background:#282932;color:var(--ink);font-size:16px;min-height:47px;padding:10px 12px;border-radius:13px}
 .sheet textarea{resize:vertical}
 .sheet .name-field input{font-weight:600;font-size:18px}
 .name-field .task-icon{height:48px;width:48px}
@@ -339,3 +337,43 @@ dialog::backdrop{background:#04050aad;backdrop-filter:blur(7px)}
 .task-main{min-width:0;padding-right:10px}
 .add-title{color:var(--muted);font-size:14px;padding:12px 0}
 .dial>svg,.dial .arc,.dial .arc>*{touch-action:none;user-select:none;-webkit-touch-callout:none}
+
+/* Shared translucent surfaces */
+body{background:radial-gradient(ellipse at 12% 7%,#8982cc12,transparent 46%),radial-gradient(ellipse at 94% 60%,#81ab9f0e,transparent 52%),var(--bg);background-attachment:fixed;min-height:100dvh}
+:root{--glass:linear-gradient(135deg,#ffffff0a,transparent 62%),#20212a9e;--edge:inset 0 1px 0 #ffffff20,inset 0 0 0 1px #ffffff0b,0 6px 20px #0001}
+.calendar-box,.note-card,.insights section,.search,.empty,.sample,.journal-tools,.task-card,.streak,.tools .round,.editor .round,.filter,.calendar-actions button,.toast,.sheet .round,.picker .round{
+  background:var(--glass);box-shadow:var(--edge);-webkit-backdrop-filter:blur(22px) saturate(145%);backdrop-filter:blur(22px) saturate(145%)}
+.task-card{background:linear-gradient(115deg,#ffffff09,transparent 68%),#1b1d26eb}
+.task-card:before{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(100deg,var(--color),transparent 55%);opacity:.045}
+.task-card{position:relative}
+.timeline .filter{color:var(--ink);padding:0 13px;border-radius:24px;min-height:37px;font-weight:520}
+.calendar-box .date-pick,.journal .date-pick{color:var(--ink)}
+dialog,.journal-tools{background:linear-gradient(145deg,#ffffff0b,transparent 56%),#191b24d9;box-shadow:var(--edge),0 20px 55px #0005;backdrop-filter:blur(32px) saturate(145%);-webkit-backdrop-filter:blur(32px) saturate(145%)}
+dialog::backdrop{background:#04050975;backdrop-filter:blur(5px)}
+.sheet input,.sheet textarea,.picker-value,.sheet .segment,.month-nav,.period,.confirm{background:#ffffff0a;box-shadow:var(--edge)}
+.picker-field{display:flex;flex-direction:column;flex:1;min-width:0;gap:6px;font-size:13px;color:var(--muted)}
+.picker-value{justify-content:space-between;font-size:16px;letter-spacing:-.02em;padding:10px 12px;color:var(--ink);border-radius:13px;min-height:47px}
+.picker-value svg{color:var(--muted)}
+.picker-value:disabled{opacity:.6}
+dialog.picker{inset:0;margin:auto;width:min(370px,calc(100% - 28px));max-height:90dvh;border-radius:27px;overflow:auto}
+.picker-body{padding:20px}
+.picker .section-title{margin-bottom:16px}
+.picker .round{color:var(--ink);height:38px;min-width:38px}
+.picker .primary,.pick-today{width:100%;min-height:46px;border-radius:16px;font-weight:620}
+.pick-today{background:#c2f96b14;color:var(--lime)}
+.month-nav,.month-options,.time-wheels{display:grid;align-items:center;grid-template-columns:44px 1fr 44px;border-radius:16px}
+.month-nav button,.month-options button,.period button{min-height:44px;gap:6px;font-weight:570;border-radius:14px}
+.month-options{grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}
+.picker .grid-month{margin:18px -3px 14px;row-gap:2px}
+.picker .grid-month button{padding:0;border-radius:50%;min-height:35px}
+.picker .grid-month button[aria-pressed=true],.month-options [aria-pressed=true],.period [aria-pressed=true]{background:var(--lime);color:var(--bg);opacity:1}
+.time-wheels{display:flex;justify-content:center;gap:8px;margin:0 0 20px;font-size:26px;font-variant-numeric:tabular-nums}
+.picker-wheel{flex:1;max-width:110px;height:220px;padding-block:88px;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;user-select:none;mask-image:linear-gradient(transparent,black 32% 68%,transparent)}
+.picker-wheel::-webkit-scrollbar{display:none}
+.picker-wheel div{display:grid;place-items:center;height:44px;scroll-snap-align:center;cursor:pointer;color:#b5b7c1;border-radius:14px}
+.picker-wheel .chosen{color:var(--lime);background:#c2f96b14;box-shadow:var(--edge);font-weight:650}
+.period{display:grid;gap:4px;padding:4px;font-size:15px;margin-left:4px;border-radius:18px}
+.period button{min-width:53px}
+.filter-option{display:flex;justify-content:space-between;width:100%;padding:14px;border-radius:14px}
+.filter-option[aria-pressed=true]{background:#c2f96b14;color:var(--lime)}
+@media(hover:hover){.filter-option:hover,.picker .grid-month button:not([aria-pressed=true]):hover,.month-options button:not([aria-pressed=true]):hover{background:#ffffff10}}

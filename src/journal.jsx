@@ -1,3 +1,4 @@
+import {useOutside} from './controls.jsx'
 import {useState,useLayoutEffect,useRef} from 'react'
 import {ChevronLeft,ChevronDown,Check,Trash2,ArrowUp,ArrowDown,Type,Heading2,Quote,List,SquareCheckBig,Plus,NotebookPen,Search,Minus,CalendarDays,Copy,Ellipsis,BookOpen} from 'lucide-react'
 import {blank,hasText,emptyNote,pretty,uid} from './model.mjs'
@@ -23,6 +24,8 @@ export function Editor({base,update,close,remove,persisted}){
   const [showTitle,revealTitle]=useState(!hasText(base)||!!base.title.trim())
   const [confirm,ask]=useState(false)
   const pending=useRef(null)
+  useOutside(menu,'.block-menu,.more',()=>toggle(false))
+  useOutside(confirm,'.confirm,[aria-label="Delete entry"]',()=>ask(false))
   const blocks=note.blocks
   function patch(p){
     const n={...note,...p,updated:Date.now()}

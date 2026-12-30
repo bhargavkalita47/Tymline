@@ -3,9 +3,8 @@ import {useState,useRef,useEffect,useLayoutEffect} from 'react'
 import {Moon,Star,CircleCheck,Check,Plus,Undo2,Clock3,ChevronLeft,ChevronRight,ChevronDown,NotebookPen,CalendarDays,X,ArrowUpRight,Sun,Sunrise,Sunset} from 'lucide-react'
 import {date,shift,month,range,pad,monday,pretty,clock,weekdays,plan,total,duration,colors,change,markDate,overlaps} from './model.mjs'
 
-export function DateInput({day,setDay,children}){
-  return <label className="date-pick">{children}<input type="date" aria-label="Go to date" min="1000-01-01" max="9999-12-31" value={day} onChange={e=>{if(e.target.value && e.target.validity.valid)setDay(e.target.value)}}/></label>
-}
+import {DateInput,Filter,useOutside} from './controls.jsx'
+export {DateInput}
 export function Week({day,today,setDay}){
   const strip=useRef()
   useLayoutEffect(()=>{
@@ -50,6 +49,7 @@ export function Dial({tasks,day,today,now,state,edit,save}){
   useEffect(()=>{select(null);preview(null);drag.current=null},[day])
   const blocks=tasks.filter(t=>t.time!=null).map(t=>demo?.id===t.id?demo:t)
   const focus=blocks.find(t=>t.id===selected)
+  useOutside(!!focus,'.dial .arc,.dial .hub,.dial-area .hint',()=>{if(!drag.current)select(null)})
   const time=now.getHours()*60+now.getMinutes()
   const [x,y]=point(time,115),[x2,y2]=point(time,155)
   const stats=total(tasks)
@@ -199,8 +199,7 @@ export function Timeline(props){
   const flexible=rows(false)
   return <section className="timeline">
     <div className="section-title"><h2>Timeline</h2>
-      <label className="filter">{filter}<ChevronDown size={15}/><select aria-label="Filter tasks" value={filter} onChange={e=>setFilter(e.target.value)}>
-        {['All','Remaining','Completed'].map(v=><option key={v}>{v}</option>)}</select></label></div>
+      <Filter value={filter} set={setFilter}/></div>
     {rows(true)}
     {flexible.length>0&&<><h3 className="anytime">Anytime</h3>{flexible}</>}
     {!items.length&&<div className="empty"><CircleCheck/><h3>{tasks.length?'No '+filter.toLowerCase()+' tasks':'A clear day'}</h3>
