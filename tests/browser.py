@@ -1,0 +1,58 @@
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+with sync_playwright() as pw:
+ b=pw.chromium.launch()
+ for w in [360,390,1366]:
+  p=b.new_page(viewport=dict(width=w,height=844))
+  p.set_default_timeout(5000)
+  errors=[]
+  p.on('pageerror',lambda e:(errors.append(str(e)),print('ERROR',e)))
+  p.goto(Path('dist/index.html').resolve().as_uri())
+  def click(sel):p.locator(sel).first.click()
+  def button(name):p.get_by_role('button',name=name,exact=True).first.click()
+  def tab(name):p.get_by_role('tab',name=name,exact=True).first.click()
+  def fill(label,v):p.get_by_label(label,exact=True).fill(v)
+  def add():click('.fab' if w<800 else '.desktop-bar .primary')
+  def snap(n):
+   p.wait_for_timeout(180)
+   p.screenshot(path=str(w)+n+'.png')
+  def state():return p.evaluate("JSON.parse(localStorage['tymline.v1'])")
+  add()
+  fill('Task name','Office')
+  button('Commitment')
+  fill('Duration (min)','480')
+  snap('form')
+  click('dialog .primary')
+  add()
+  fill('Task name','Study')
+  click('dialog .primary')
+  click('.recorder')
+  button('Start activity')
+  p.reload()
+  button('Finish activity')
+  assert len(state()['activities'])==1
+  snap('day')
+  click('.task-main:has-text("Activity")')
+  fill('Activity name','Ride')
+  click('dialog .primary')
+  click('.filter')
+  p.locator('.filter-option',has_text='Recorded').click()
+  assert p.locator('.task-main:has-text("Ride")').count()==0
+  p.locator('.filter-option',has_text='Recorded').click()
+  click('.filter')
+  tab('Calendar')
+  button('Mark day')
+  fill('Label','Rent')
+  p.locator('select').first.select_option('Rent')
+  fill('Amount (₹)','12000')
+  snap('mark')
+  click('dialog .primary')
+  button('Unpaid')
+  p.reload()
+  tab('Calendar')
+  assert p.get_by_text('Paid',exact=True).count()==1
+  tab('Insights')
+  snap('insights')
+  assert not errors
+  print(w,'ok')
+  p.close()

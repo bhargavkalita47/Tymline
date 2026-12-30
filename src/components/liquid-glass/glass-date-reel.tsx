@@ -33,6 +33,7 @@ import { DateInput, DateInputSegment, createDateInputController, type DateInputS
 import { TimeInput, TimeInputSegment, createTimeInputController } from '@ui-sdk/react/time-input'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
 
+import { pulse } from '../../mobile.mjs'
 import { rubberBand, stepSpring, type Spring } from './engine'
 
 export type GlassDateReelMode = 'datetime' | 'date' | 'time'
@@ -48,6 +49,7 @@ export type GlassDateReelProps = {
   defaultValue?: string | null
   /** Runs once a reel has come to rest on a new entry, and on every change from the keyboard. */
   onValueChange?: DateInputProps['onValueChange']
+  readSelection?: { current: (() => string) | null }
   /** The earliest value (ISO). Also where the year reel begins (default: 100 years back). */
   min?: string
   /** The latest value (ISO). Also where the year reel ends (default: 20 years ahead). */
@@ -100,8 +102,8 @@ export const DATE_REEL = {
   depth: 4,
   fade: 1.5,
   drag: 42,
-  friction: 3,
-  spring: { omega: 17.5, zeta: 1.04 },
+  friction: 6.5,
+  spring: { omega: 27, zeta: 1.04 },
   set: { omega: 12.75, zeta: 1.04 },
   stretch: { limit: 3, resistance: 0.5 },
   wheel: 60,
@@ -133,6 +135,8 @@ type Type = DateInputSegmentData['type']
 type Spec = { type: Type; min: number; count: number; step: number; cyclic: boolean; label: (value: number) => string }
 
 type Reel = {
+  tick?: number
+  pendingDraw?: boolean
   spec: Spec
   /** Position in entries (fractional while it turns; a cyclic reel's may leave 0…count, its names go round). */
   pos: number
@@ -222,7 +226,7 @@ class Reels {
       const was = reel.pos
       if (this.step(reel, dt)) moving = true
       // (A reel that has not moved is laid out as it is: whatever else moves one draws it there.)
-      if (reel.pos !== was) this.draw(reel)
+      if (reel.pos !== was || reel.pendingDraw) this.draw(reel)
     }
     if (moving) this.wake()
   }
@@ -259,7 +263,7 @@ class Reels {
       const left = (reel.target - reel.pos) * Math.exp(-reel.rate * dt)
       reel.pos = reel.target - left
       reel.spring.v = reel.rate * left
-      if (Math.abs(left) < 0.002) {
+      if (Math.abs(left) < 0.035) {
         reel.pos = reel.target
         return this.rest(reel)
       }
@@ -267,7 +271,7 @@ class Reels {
     }
     if (reel.motion === 'wheel') {
       reel.wheelIdle += dt
-      const idle = reel.wheelIdle > 0.15
+      const idle = reel.wheelIdle > 0.08
       if (idle) reel.wheelTarget = this.land(reel, reel.wheelTarget)
       const moving = !this.reduced && stepSpring(reel.spring, reel.wheelTarget, DATE_REEL.wheelSpring, dt)
       reel.pos = this.reduced ? this.land(reel, reel.wheelTarget) : reel.spring.x
@@ -309,7 +313,12 @@ class Reels {
     const { row, angle, radius, depth, fade } = DATE_REEL
     const R = radius * row
     const D = depth * R
+    reel.pendingDraw = false
     const base = Math.round(reel.pos)
+    const rowIndex = this.land(reel, base)
+    const tick = valueAt(reel.spec, rowIndex)
+    if (reel.tick !== undefined && tick !== reel.tick && (reel.motion === 'drag' || reel.commit)) pulse(2)
+    reel.tick = tick
     for (let k = -SIDE; k <= SIDE; k++) {
       const i = base + k
       const slot = mod(i, NODES)
@@ -371,6 +380,7 @@ export function GlassDateReel({
   value,
   defaultValue,
   onValueChange,
+  readSelection,
   min,
   max,
   hourCycle,
@@ -398,6 +408,21 @@ export function GlassDateReel({
   const invalidRef = useRef(false)
   const root = useRef<HTMLDivElement>(null)
   const [introState, setIntro] = useState<'wait' | 'play' | 'done'>(intro ? 'wait' : 'done')
+
+  // Set may be pressed during momentum. Read the visible rows atomically
+  // without causing React renders on every drag frame.
+  useLayoutEffect(() => {
+    if (!readSelection) return
+    readSelection.current = () => {
+      const change: Partial<Record<Type, number>> = {}
+      for (const reel of reels.reels.values()) {
+        if (reel.commit || reel.motion === 'drag')
+          change[reel.spec.type] = valueAt(reel.spec, reels.land(reel, reel.pos))
+      }
+      return compose(segmentsRef.current, mode, change)
+    }
+    return () => { readSelection.current = null }
+  }, [mode, reels, readSelection])
 
   reels.commit = (type, v) => {
     const next = compose(segmentsRef.current, mode, { [type]: v })
@@ -721,7 +746,8 @@ function ReelColumn({
     const { limit, resistance } = DATE_REEL.stretch
     const last = reel.spec.count - 1
     reel.pos = reel.spec.cyclic ? raw : raw < 0 ? -rubberBand(-raw, limit, resistance) : raw > last ? last + rubberBand(raw - last, limit, resistance) : raw
-    reels.draw(reel)
+    reel.pendingDraw = true
+    reels.wake()
   }
 
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
@@ -754,7 +780,7 @@ function ReelColumn({
       // reshaped a little so that it ends there exactly.
       const target = reels.land(reel, reel.pos + v / DATE_REEL.friction)
       const rate = v / (target - reel.pos)
-      if (rate > 1 && rate < 8) {
+      if (rate > 1 && rate < 14) {
         reel.target = target
         reel.rate = rate
         reel.motion = 'glide'
@@ -803,7 +829,7 @@ function ReelColumn({
   // How many days there are and which years follows the date, and on a page built on another day React must find as many
   // elements as it draws, or it throws the page away and draws it all again. So there are always 31 days (those the month
   // does not have are not laid out), and a year may differ from the one it finds.
-  const labels = useMemo(() => Array.from({ length: spec.type === 'day' ? 31 : Math.min(spec.count, 400) }, (_, i) => spec.label(spec.min + i * spec.step)), [spec])
+  const labels = useMemo(() => Array.from({ length: spec.type === 'year' ? 1 : spec.type === 'day' ? 31 : Math.min(spec.count, 60) }, (_, i) => spec.label(spec.min + i * spec.step)), [spec])
   const item = 'absolute inset-x-0 top-1/2 text-center whitespace-nowrap will-change-transform'
   const itemStyle: CSSProperties = { height: DATE_REEL.row, marginTop: -DATE_REEL.row / 2, lineHeight: `${DATE_REEL.row}px`, opacity: 0 }
 

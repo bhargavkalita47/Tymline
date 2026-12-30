@@ -4,14 +4,14 @@ export function feedback(on){enabled=on}
 export function pulse(kind=0){
   if(!native||!enabled)return
   const now=performance.now()
-  if(now-last<(kind===2?62:40))return
+  if(now-last<(kind===2?36:40))return
   last=now
   native.pulse(kind)
 }
 if(native){
   document.addEventListener('click',e=>{
     const el=e.target.closest?.('button,[role=button],[role=option],[role=switch],[role=tab]')
-    if(!el||el.disabled||el.matches('.tick,.arc,[type=submit],[role=tab],[aria-disabled=true]'))return
+    if(!el||el.disabled||el.matches('.recorder,.tick,.arc,[type=submit],[role=tab],[aria-disabled=true]'))return
     if(el.matches('[role=switch]'))pulse(el.getAttribute('aria-checked')==='true'?5:4)
     else if(el.matches('.day,.palette button,.days button,[role=option],.filter-option'))pulse(2)
     else pulse(el.matches('.primary,.todo-check')?1:0)
@@ -25,7 +25,16 @@ export function parseBackup(raw){
   const b=JSON.parse(raw)
   const rows=(a,ok)=>Array.isArray(a)&&a.every(ok)
   const map=(a,ok)=>record(a)&&Object.entries(a).every(([k,v])=>day(k)&&ok(v))
+  const named=t=>record(t)&&id(t.id)&&text(t.title)&&Number.isInteger(t.color)&&t.color>=0&&t.color<7
+  const live=t=>named(t)&&Number.isSafeInteger(t.start)&&Number.isFinite(+new Date(t.start))
+  const amount=n=>n==null||text(n)&&Number.isFinite(+n)&&+n>=0
   if(b?.version!==2||!record(b.prefs)||
+    (b.prefs.hidden!=null&&!rows(b.prefs.hidden,i=>[0,1,2].includes(i)))||
+    (b.running!=null&&!live(b.running))||
+    (b.activities!=null&&!rows(b.activities,t=>live(t)&&Number.isSafeInteger(t.end)&&t.end>t.start&&Number.isFinite(+new Date(t.end))))||
+    (b.marks!=null&&!rows(b.marks,m=>named(m)&&day(m.from)&&text(m.kind)&&amount(m.amount)&&
+      ['once','day','week','month','year'].includes(m.unit)&&Number.isInteger(m.step)&&m.step>0&&m.step<=365&&
+      [null,0,1,2,3,7,14].includes(m.alert)&&map(m.paid,v=>record(v)&&day(v.on)&&amount(v.amount))))||
     !rows(b.tasks,t=>id(t.id)&&text(t.title)&&day(t.from)&&rows(t.days,n=>Number.isInteger(n)&&n>=0&&n<7)
       &&(t.time===null||Number.isInteger(t.time)&&t.time>=0&&t.time<1440)
       &&Number.isInteger(t.len)&&t.len>=5&&t.len<=1440&&Number.isInteger(t.color)

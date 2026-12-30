@@ -1,22 +1,21 @@
+import {Trends} from './stats.jsx'
 import {native,pulse,parseBackup} from './mobile.mjs'
-import {GlassCard} from './components/liquid-glass/glass-card'
-import {GlassLayer} from './components/liquid-glass/glass-layer'
 import {DateInput,TimeField,useOutside,Confirm} from './controls.jsx'
-import {useEffect,useRef,useState} from 'react'
+import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {Check,Trash2,ChevronRight,X,Flame,Moon} from 'lucide-react'
-import {colors,hhmm,minutes,plan,total,change,pretty,date,range,shift,duration,journalStats,openSlot,weekdays} from './model.mjs'
+import {randomColor,colors,hhmm,minutes,plan,total,change,pretty,date,range,shift,duration,journalStats,openSlot,weekdays} from './model.mjs'
 
 export function Sheet({children,close,title}){
   const ref=useRef()
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const d=ref.current
     d.showModal()
     document.body.classList.add('no-scroll')
     return ()=>{document.body.classList.remove('no-scroll');d.close()}
   },[])
   return <dialog ref={ref} onClick={e=>{if(e.target===ref.current)close()}} aria-label={title} onCancel={e=>{e.preventDefault();close()}}>
-    <div className="sheet" data-glass-host=""><GlassLayer surface="frosted" look={{amount:0.88,color:"rgba(26,27,35,0.86)",adaptive:false}} swell={false}/>
-      <div className="section-title"><h2>{title}</h2><button aria-label="Close" className="round" onClick={close} data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/><X size={20}/></button></div>
+    <div className="sheet" data-glass-host="">
+      <div className="section-title"><h2>{title}</h2><button aria-label="Close" className="round" onClick={close} data-glass-host=""><X size={20}/></button></div>
       {children}
     </div>
   </dialog>
@@ -25,11 +24,11 @@ export function Switch({on,toggle,children}){
   return <button type="button" className="setting" role="switch" aria-checked={!!on} onClick={()=>toggle(!on)}><span>{children}</span><i/></button>
 }
 export function Form({event,task,day,any,state,save,setDay,toast,close}){
-  const [t,set]=useState(task||{title:'',time:any?null:(openSlot(plan(state,day))??540),len:30,color:event?1:0,event,days:[],notes:''})
+  const [t,set]=useState(()=>task||{title:'',time:any?null:(openSlot(plan(state,day))??540),len:30,color:randomColor(),event,days:[],notes:''})
   const [from,choose]=useState(day),[scope,apply]=useState(task?.days.length?'one':'new')
   const [error,report]=useState(''),[del,ask]=useState(false)
   useOutside(del,'.confirm',()=>ask(false))
-  const [time,remember]=useState(t.time??openSlot(plan(state,day))??540)
+  const [time,remember]=useState(()=>t.time??openSlot(plan(state,day))??540)
   const patch=p=>{set({...t,...p});report('')}
   const recurring=task?.days.length>0
   const occurrence=recurring&&scope==='one'
@@ -41,7 +40,7 @@ export function Form({event,task,day,any,state,save,setDay,toast,close}){
       if(!from)return invalid('Pick a date.')
       if(t.time!==null&&(!Number.isFinite(t.time)||!Number.isInteger(+t.len)||t.len<5||t.time+Number(t.len)>1440))return invalid('Use a block of at least 5 minutes ending by midnight.')
     }
-    const next=remove?null:{event,title:t.title.trim(),from,days,time:t.time,len:Number(t.len)||30,color:t.color,notes:t.notes}
+    const next=remove?null:{event:event||!!t.major,major:!!t.major,title:t.title.trim(),from,days,time:t.time,len:Number(t.len)||30,color:t.color,notes:t.notes}
     pulse(1)
     save(change(state,day,task,next,scope))
     if(next) {
@@ -54,8 +53,9 @@ export function Form({event,task,day,any,state,save,setDay,toast,close}){
   }
   return <form noValidate onSubmit={e=>{e.preventDefault();commit()}}>
     {!event&&<div className="segment" role="group" aria-label="Schedule">
-      <button type="button" aria-pressed={t.time!==null} onClick={()=>patch({time})}>Time block</button>
-      <button type="button" aria-pressed={t.time===null} onClick={()=>patch({time:null})}>Anytime</button>
+      <button type="button" aria-pressed={t.time!==null&&!t.major} onClick={()=>patch({time,major:false})}>Time block</button>
+      <button type="button" aria-pressed={t.time===null} onClick={()=>patch({time:null,major:false})}>Anytime</button>
+      <button type="button" aria-pressed={!!t.major} onClick={()=>patch({time,major:true})}>Commitment</button>
     </div>}
     <div className="field-row name-field"><input aria-label={event?'Event name':'Task name'} placeholder={event?'Event name':'Task name'} required autoFocus={!task} maxLength={110} value={t.title} onChange={e=>patch({title:e.target.value})}/></div>
     {recurring&&<div className="segment">{['one','series'].map((v,i)=><button type="button" key={v} aria-pressed={scope===v} onClick={()=>{apply(v);choose(day);ask(false)}}>{i?'This & following':'Just this day'}</button>)}</div>}
@@ -64,12 +64,13 @@ export function Form({event,task,day,any,state,save,setDay,toast,close}){
       <TimeField label="Start" value={t.time} full={state.prefs.full} onChange={n=>{remember(n);patch({time:n})}}/>
       <label>Duration (min)<input type="text" inputMode="numeric" maxLength={4} required value={t.len} onChange={e=>patch({len:e.target.value.replace(/[^0-9]/g,'')})}/></label>
     </div></>}
+    {!occurrence&&<div className="days" aria-label="Repeat weekly">{[1,2,3,4,5,6,0].map(i=><button type="button" key={i} aria-label={'Repeat '+weekdays[i]} aria-pressed={days.includes(i)} onClick={()=>patch({days:days.includes(i)?days.filter(n=>n!==i):[...days,i]})}>{weekdays[i][0]}</button>)}</div>}
     <div className="palette">{colors.map((c,i)=><button type="button" aria-pressed={t.color===i} aria-label={['Lime','Violet','Orange','Blue','Pink','Mint','Yellow'][i]} key={c} style={{background:c}} onClick={()=>patch({color:i})}>{t.color===i&&<Check size={18}/>}</button>)}</div>
     <label>Notes<textarea placeholder="Optional details" rows={2} value={t.notes} onChange={e=>patch({notes:e.target.value})}/></label>
     {error&&<p role="alert" className="warn">{error}</p>}
     {del?<Confirm label={scope==='series'?'Remove future tasks':event?'Slide to delete event':'Slide to delete task'} cancel={()=>ask(false)} action={()=>commit(true)}/>:
     <div className="actions">{task&&<button className="danger" type="button" aria-label={event?'Delete event':'Delete task'} onClick={()=>ask(true)}><Trash2 size={20}/></button>}
-      <button className="primary" type="submit" data-glass-host=""><GlassLayer material="tinted" swell={false} flash={0.14}/>{task?'Save changes':event?'Add event':'Add task'}</button></div>}
+      <button className="primary" type="submit" data-glass-host="">{task?'Save changes':event?'Add event':'Add task'}</button></div>}
   </form>
 }
 export function Settings({state,save,close,day,today,toast}){
@@ -124,11 +125,11 @@ export function Sleep({state,day,save,close}){
     </div>
     {deleting?<Confirm label="Slide to remove log" cancel={()=>ask(false)} action={()=>{const sleep={...state.sleep};delete sleep[day];save({...state,sleep});close()}}/>:
       <div className="actions">{previous&&<button className="danger" type="button" onClick={()=>ask(true)}>Remove</button>}
-      <button className="primary" data-glass-host="" disabled={!diff}><GlassLayer material="tinted" swell={false}/>{previous?'Save':'Log'} {duration(diff)}</button></div>}
+      <button className="primary" data-glass-host="" disabled={!diff}>{previous?'Save':'Log'} {duration(diff)}</button></div>}
   </form>
 }
 
-export function Insights({day,today,state,open,setDay}){
+export function Insights({now,day,today,state,open,setDay}){
   const days=range(7).map(i=>shift(day,i-6))
   const stats=days.map(d=>total(plan(state,d)))
   const {streak,points}=journalStats(state.notes,today)
@@ -142,11 +143,12 @@ export function Insights({day,today,state,open,setDay}){
     <span><i style={{height:(scale?nums[i]*100/Math.max(...sl,540):nums[i])+'%',background:scale?'#AD9AFF':'#61E2C4'}}/></span>
     <small>{weekdays[date(d).getDay()]}</small></button>)}</div>
   return <div className="insights">
-    <GlassCard surface="frosted" className="metric"><h3>Last 7 days</h3><h2>{planned?done+' of '+planned+(planned===1?' task':' tasks')+' done':'No tasks planned'}</h2>{chart(stats.map(s=>s.count?s.pct:null))}</GlassCard>
-    <GlassCard surface="frosted" className="metric"><div className="section-title"><h3>Sleep</h3><button onClick={()=>open('sleep')}><Moon size={16}/> {state.sleep[day]?'Edit sleep':'Log sleep'}</button></div>
-      <h2>{nights?<>{avg} <small>{nights===1?'1 night':'average · '+nights+' nights'}</small></>:'No sleep logged'}</h2>{chart(sl.map(m=>m||null),true)}</GlassCard>
-    <GlassCard surface="frosted" className="metric awards"><div className="section-title"><h3>Journal</h3><span><Flame size={18}/> {streak} day streak</span></div>
-      <h2>{points} points</h2></GlassCard>
-    {!state.prefs.plus&&<aside className="sample" data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/><span>Ad preview</span><button onClick={()=>open('settings')}>Go ad-free</button></aside>}
+    <div data-glass-host="" className="metric"><h3>Last 7 days</h3><h2>{planned?done+' of '+planned+(planned===1?' task':' tasks')+' done':'No tasks planned'}</h2>{chart(stats.map(s=>s.count?s.pct:null))}</div>
+    <div data-glass-host="" className="metric"><div className="section-title"><h3>Sleep</h3><button onClick={()=>open('sleep')}><Moon size={16}/> {state.sleep[day]?'Edit sleep':'Log sleep'}</button></div>
+      <h2>{nights?<>{avg} <small>{nights===1?'1 night':'average · '+nights+' nights'}</small></>:'No sleep logged'}</h2>{chart(sl.map(m=>m||null),true)}</div>
+    <div data-glass-host="" className="metric awards"><div className="section-title"><h3>Journal</h3><span><Flame size={18}/> {streak} day streak</span></div>
+      <h2>{points} points</h2></div>
+    <Trends {...{state,day,today,now}}/>
+    {!state.prefs.plus&&<aside className="sample" data-glass-host=""><span>Ad preview</span><button onClick={()=>open('settings')}>Go ad-free</button></aside>}
   </div>
 }

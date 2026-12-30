@@ -18,7 +18,12 @@ export function month(day,n) {
 }
 export const range = n => Array.from({length:n},(_,i)=>i)
 export const monday = day => shift(day,-((date(day).getDay()+6)%7))
-export const pretty = (day, options={month:'long',day:'numeric',year:'numeric'})=>date(day).toLocaleDateString('en-US',options)
+const formats=new Map()
+export const pretty = (day, options={month:'long',day:'numeric',year:'numeric'})=>{
+  const id=JSON.stringify(options)
+  if(!formats.has(id))formats.set(id,new Intl.DateTimeFormat('en-US',options))
+  return formats.get(id).format(date(day))
+}
 export const minutes = s=>Number(s.split(':')[0])*60+Number(s.split(':')[1])
 export const hhmm = m=>pad(Math.floor(m/60)%24)+':'+pad(m%60)
 export const clock = (m,full=false)=> full?hhmm(m):(Math.floor(m/60)%12||12)+':'+pad(m%60)+(m%1440<720?' AM':' PM')
@@ -156,3 +161,4 @@ export function overlaps(tasks){
   }
   return parts
 }
+export const randomColor=()=>Math.floor(Math.random()*colors.length)
