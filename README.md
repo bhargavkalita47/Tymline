@@ -1,6 +1,6 @@
 # Tymline
 
-Android-first planner and journal. [Open the Cloudflare preview](https://tymline.pages.dev).
+Android-first planner and journal. [Open the Cloudflare preview](https://tymline.bhargavkalita1327.workers.dev).
 
 ## Planner preview
 
@@ -19,7 +19,7 @@ npm test
 npm run dev
 ```
 
-Open http://127.0.0.1:4173. Run `npm run build` after changes and refresh. Cloudflare Pages builds main with `npm run build` and publishes `dist`. The build embeds React, CSS, Inter, licenses and icons into a single HTML file. No external assets are needed.
+Open http://127.0.0.1:4173. Run `npm run build` after changes and refresh. Cloudflare Workers builds main with `npm run build` and publishes `dist` with `npx wrangler deploy --config wrangler.workers.jsonc`. The separate wrangler.jsonc supports the legacy Pages address. Browser storage is separate for each address. The build embeds React, CSS, Inter, licenses and icons into a single HTML file. No external assets are needed.
 
 ### Android
 
