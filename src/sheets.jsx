@@ -1,4 +1,4 @@
-import {Card,Finish,GlassToggle} from './components/liquid-glass/finish'
+import {Panel,Card,Finish,GlassToggle} from './components/liquid-glass/finish'
 import {Trends} from './stats.jsx'
 import {native,pulse,parseBackup} from './mobile.mjs'
 import {DateInput,TimeField,useOutside,Confirm} from './controls.jsx'
@@ -15,10 +15,10 @@ export function Sheet({children,close,title}){
     return ()=>{document.body.classList.remove('no-scroll');d.close()}
   },[])
   return <dialog ref={ref} onClick={e=>{if(e.target===ref.current)close()}} aria-label={title} onCancel={e=>{e.preventDefault();close()}}>
-    <div className="sheet" data-glass-host=""><Finish floating/>
+    <Panel className="sheet">
       <div className="section-title"><h2>{title}</h2><button aria-label="Close" className="round" onClick={close} data-glass-host=""><Finish/><X size={20}/></button></div>
       {children}
-    </div>
+    </Panel>
   </dialog>
 }
 export function Switch({on,toggle,children}){

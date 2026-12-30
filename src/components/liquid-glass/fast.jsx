@@ -1,4 +1,4 @@
-import {Card,Finish,GlassToggle} from './finish'
+import {Panel,Card,Finish,GlassToggle} from './finish'
 import {useState,useRef,useEffect} from 'react'
 import {Search,X,ChevronRight} from 'lucide-react'
 
@@ -71,7 +71,7 @@ export function GlassSearch({className,label,placeholder,layers,onAction}){
       if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();const list=[input.current,...e.currentTarget.querySelectorAll('.search-list button')];list[(list.indexOf(e.target)+(e.key==='ArrowDown'?1:-1)+list.length)%list.length]?.focus()}}}>
     <div className="search-box" data-glass-host=""><Finish/><Search size={19}/><input ref={input} aria-label={label} placeholder={placeholder} value={query} onFocus={()=>show(true)} onChange={e=>{set(e.target.value);show(true)}}/>
       {query&&<button aria-label="Clear search" onClick={()=>{set('');input.current.focus()}}><X size={17}/></button>}</div>
-    {open&&<div className="search-list">{results.map(item=><button key={item.value} onMouseDown={e=>e.preventDefault()} onClick={()=>onAction(item)}><strong>{item.label}</strong><small>{item.description}</small></button>)}{!results.length&&<small>No entries found</small>}</div>}
+    {open&&<Panel className="search-list">{results.map(item=><button key={item.value} onMouseDown={e=>e.preventDefault()} onClick={()=>onAction(item)}><strong>{item.label}</strong><small>{item.description}</small></button>)}{!results.length&&<small>No entries found</small>}</Panel>}
   </div>
 }
 

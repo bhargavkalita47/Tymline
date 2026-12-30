@@ -547,3 +547,14 @@ summary{cursor:pointer}
 .filter-menu .segment{display:flex;padding:3px;background:#ffffff0c;border-radius:15px}
 .filter-menu .segment button{padding:9px 0}
 .filter-menu h3{padding-top:9px;font-size:13px}
+
+/* The library owns both the moving glass and the list fade. */
+.filter-menu[data-glass-popup],.choice-popup{position:fixed;z-index:32;background:transparent;animation:none;box-shadow:none;padding:0;border-radius:23px}
+.filter-menu [data-glass-list]{display:grid;gap:2px;padding:10px;max-height:inherit;overflow:auto;overscroll-behavior:contain}
+.choice-popup [role=listbox]{padding:7px;overflow:auto;overscroll-behavior:contain}
+.choice-popup button{justify-content:space-between;min-height:44px;width:100%;border-radius:16px;padding:9px 13px}
+.choice-popup [aria-selected=true]{color:var(--accent);background:#488aff1c}
+.choice-popup button:active{background:#ffffff14}
+.choice-popup button:focus-visible{outline-offset:-2px}
+.picker-value span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+[data-ending-style]{pointer-events:none}

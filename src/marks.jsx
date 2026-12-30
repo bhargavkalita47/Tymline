@@ -4,7 +4,7 @@ import {Check,Trash2} from 'lucide-react'
 import {colors,randomColor,uid,pretty,month,shift} from './model.mjs'
 import {marksOn,amount,payments} from './life.mjs'
 import {native} from './mobile.mjs'
-import {DateInput,Confirm} from './controls.jsx'
+import {Choice,DateInput,Confirm} from './controls.jsx'
 
 const kinds=['Subscription','EMI','Credit card','Rent','Utility bill','Birthday','Anniversary','Exam','Appointment','Deadline','Custom']
 export function MarkForm({state,save,day,setDay,close,markId,today,toast,payment=false}){
@@ -23,24 +23,21 @@ export function MarkForm({state,save,day,setDay,close,markId,today,toast,payment
   }
   return <form onSubmit={e=>{e.preventDefault();submit(false)}}>
     <input aria-label={payment?'Payment name':'Reminder name'} placeholder={payment?'What is the payment for?':'What do you want to remember?'} value={m.title} maxLength={110} onChange={e=>patch({title:e.target.value})}/>
-    <div className="field-row"><label>Type<select value={m.kind} onChange={e=>{
-      const kind=e.target.value,i=kinds.indexOf(kind)
+    <div className="field-row"><Choice label="Type" value={m.kind} options={(payment?kinds.slice(0,5):kinds.slice(5)).map(k=>[k,k])} change={kind=>{
+      const i=kinds.indexOf(kind)
       customize(false)
       patch({kind,payment:i<5,unit:i<5?'month':i<7?'year':'once',step:1})
-    }}>{(payment?kinds.slice(0,5):kinds.slice(5)).map(k=><option key={k}>{k}</option>)}</select></label>
+    }}/>
     <div className="picker-field">{m.unit==='once'?'Date':'Starts'}<DateInput day={m.from} setDay={from=>patch({from})}/></div></div>
-    <label>Repeat<select value={custom?'custom':m.unit} onChange={e=>{
-      const v=e.target.value
-      customize(v==='custom')
-      patch({unit:v==='custom'?'week':v,step:1})
-    }}>
-      {Object.entries({once:'Never',day:'Daily',week:'Weekly',month:'Monthly',year:'Yearly',custom:'Custom…'}).map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>
+    <Choice label="Repeat" value={custom?'custom':m.unit}
+      options={Object.entries({once:'Never',day:'Daily',week:'Weekly',month:'Monthly',year:'Yearly',custom:'Custom…'})}
+      change={v=>{customize(v==='custom');patch({unit:v==='custom'?'week':v,step:1})}}/>
     {custom&&<div className="field-row"><label>Every<input required type="number" inputMode="numeric" min="1" max="365" value={m.step} onChange={e=>patch({step:e.target.value})}/></label>
-    <label>Unit<select value={m.unit} onChange={e=>patch({unit:e.target.value})}>{['day','week','month','year'].map(u=><option value={u} key={u}>{u}{+m.step===1?'':'s'}</option>)}</select></label></div>}
+    <Choice label="Unit" value={m.unit} change={unit=>patch({unit})} options={['day','week','month','year'].map(u=>[u,u+(+m.step===1?'':'s')])}/></div>}
     <div className="field-row">
     {m.payment&&<label>Amount (₹)<input placeholder="Optional" type="number" min="0" step=".01" value={m.amount??''} onChange={e=>patch({amount:e.target.value})}/></label>}
-    <label>Notify at 9 AM<select value={m.alert??''} onChange={e=>patch({alert:e.target.value===''?null:+e.target.value})}>
-      <option value="">Off</option>{[0,1,2,3,7,14].map(n=><option key={n} value={n}>{n?n+(n===1?' day before':' days before'):'Same day'}</option>)}</select></label></div>
+    <Choice label="Notify at 9 AM" value={m.alert??''} change={v=>patch({alert:v===''?null:v})}
+      options={[['','Off'],...[0,1,2,3,7,14].map(n=>[n,n?n+(n===1?' day before':' days before'):'Same day'])]}/></div>
     <div className="palette">{colors.map((c,i)=><button key={c} type="button" aria-label={c} style={{background:c}} onClick={()=>patch({color:i})}>{m.color===i&&<Check size={18}/>}</button>)}</div>
     {Object.keys(m.paid).length>0&&<details><summary>Payment history</summary>{Object.entries(m.paid).sort().reverse().map(([d,v])=><p key={d}>{d} · Paid {v.on} {v.amount&&amount(v.amount)}</p>)}</details>}
     {del?<Confirm label={payment?'Delete with history':'Delete reminder'} cancel={()=>ask(false)} action={()=>submit(true)}/>:<div className="actions">{markId&&<button className="danger" type="button" aria-label={payment?'Delete payment':'Delete reminder'} onClick={()=>ask(true)}><Trash2 size={18}/></button>}<button className="primary" data-glass-host=""><Finish tinted/>{markId?m.unit==='once'?'Save changes':'Save all dates':payment?'Add payment':'Add reminder'}</button></div>}

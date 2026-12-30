@@ -17,3 +17,10 @@ export function GlassToggle({on}){
     <span className="glass-knob" data-glass-host=""><Finish tinted/></span>
   </i>
 }
+
+import {surfaceCard} from './glass-popup'
+import {PANEL_DARK} from './glass-surface'
+const panel=surfaceCard(PANEL_DARK.controls)
+export function Panel(props){
+  return <GlassCard {...panel} {...props}/>
+}

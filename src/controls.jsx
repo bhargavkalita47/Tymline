@@ -1,4 +1,4 @@
-import {Card,Finish,GlassToggle} from './components/liquid-glass/finish'
+import {Panel,Card,Finish,GlassToggle} from './components/liquid-glass/finish'
 import {rings} from './life.mjs'
 import {pulse} from './mobile.mjs'
 import {GlassDateReel} from './components/liquid-glass/glass-date-reel'
@@ -49,10 +49,10 @@ function Popup({name,close,children}){
   return createPortal(<dialog className="picker" ref={ref} aria-label={name}
     onCancel={e=>{e.preventDefault();close()}}
     onClick={e=>{e.stopPropagation();if(e.target===ref.current)close()}}>
-    <div className="picker-body" data-glass-host=""><Finish floating/>
+    <Panel className="picker-body">
       <div className="section-title"><h2>{name}</h2><button type="button" className="round" aria-label="Close picker" onClick={close} data-glass-host=""><Finish/><X size={19}/></button></div>
       {children}
-    </div>
+    </Panel>
   </dialog>,document.body)
 }
 
@@ -87,8 +87,75 @@ export function TimeField({label,value,full,onChange}){
   </div>
 }
 
+import {GlassPopupAnchor,GlassPopupSurface,useGlassPopup} from './components/liquid-glass/glass-popup'
+import {useId} from 'react'
+
+// Keep both canvases attached until the library finishes the return to the trigger.
+function useMenuGlass(open){
+  const popup=useGlassPopup({opening:'morph',tempo:'quick',surface:'liquid'})
+  const [held,hold]=useState(false)
+  useLayoutEffect(()=>{
+    if(open){hold(true);return}
+    if(!held)return
+    const timer=setTimeout(()=>hold(false),matchMedia('(prefers-reduced-motion:reduce)').matches?0:320)
+    return ()=>clearTimeout(timer)
+  },[open,held])
+  return {popup,visible:open||held,attrs:{
+    'data-glass-popup':'','data-glass-skip':'','data-open':open?'':undefined,
+    'data-ending-style':open?undefined:'','aria-hidden':!open,inert:!open,
+    onAnimationEnd:e=>{if(!open&&e.animationName==='glass-hold')hold(false)}
+  }}
+}
+
+export function Choice({label,value,options,change}){
+  const [open,show]=useState(false),trigger=useRef(),list=useRef(),id=useId()
+  const {popup,visible,attrs}=useMenuGlass(open)
+  const selected=options.findIndex(([v])=>String(v)===String(value))
+  const close=()=>{show(false);trigger.current?.focus({preventScroll:true})}
+  useOutside(open,'[data-choice="'+id+'"]',close)
+  useLayoutEffect(()=>{
+    if(!open)return
+    const el=list.current,anchor=trigger.current,dialog=anchor.closest('dialog')
+    function place(){
+      const r=anchor.getBoundingClientRect(),box=dialog.getBoundingClientRect()
+      const w=Math.min(Math.max(r.width,202),box.width-16)
+      el.style.width=w+'px'
+      el.style.left=Math.max(box.left+8,Math.min(r.left,box.right-w-8))+'px'
+      const items=el.querySelector('[role=listbox]')
+      items.style.maxHeight=Math.min(innerHeight,box.height)-32+'px'
+      el.style.top=Math.max(box.top+8,Math.min(r.top+r.height/2-el.offsetHeight/2,box.bottom-el.offsetHeight-8))+'px'
+    }
+    place()
+    el.querySelectorAll('[role=option]')[Math.max(0,selected)]?.focus({preventScroll:true})
+    window.addEventListener('resize',place)
+    dialog.addEventListener('scroll',place)
+    return ()=>{window.removeEventListener('resize',place);dialog.removeEventListener('scroll',place)}
+  },[open,selected])
+  function navigate(e){
+    const items=[...list.current.querySelectorAll('[role=option]')]
+    const i=items.indexOf(e.target)
+    const next={ArrowDown:(i+1)%items.length,ArrowUp:(i+items.length-1)%items.length,Home:0,End:items.length-1}[e.key]
+    if(next!=null){e.preventDefault();items[next].focus()}
+    if(e.key==='Tab')close()
+  }
+  return <div className="picker-field" data-choice={id}>{label}
+    <button type="button" ref={trigger} className="picker-value" data-glass-host="" aria-label={label+', '+(options[selected]?.[1]??value)}
+      aria-expanded={open} aria-haspopup="listbox" aria-controls={visible?id:undefined}
+      onKeyDown={e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();show(true)}}}
+      onClick={()=>show(!open)}><GlassPopupAnchor popup={popup}/><span>{options[selected]?.[1]??value}</span><ChevronDown size={16}/></button>
+    {visible&&createPortal(<div ref={list} className="choice-popup" data-choice={id} {...attrs}>
+      <GlassPopupSurface popup={popup}/>
+      <div role="listbox" id={id} aria-label={label} onKeyDown={navigate}>
+        {options.map(([v,text],i)=><button type="button" role="option" key={v} aria-selected={i===selected} tabIndex={-1}
+          onClick={()=>{close();change(v)}}>{text}{selected===i&&<Check size={17}/>}</button>)}
+      </div>
+    </div>,trigger.current.closest('dialog'))}
+  </div>
+}
+
 export function Filter({value,set,hidden,toggle}){
   const [open,show]=useState(false)
+  const {popup,visible,attrs}=useMenuGlass(open)
   const trigger=useRef(),menu=useRef(),position=useRef()
   useOutside(open,'.filter,.filter-menu',()=>show(false))
   useLayoutEffect(()=>{
@@ -115,14 +182,16 @@ export function Filter({value,set,hidden,toggle}){
   },[open])
   useLayoutEffect(()=>{if(open)position.current?.()},[open,hidden.join(',')])
   return <>
-    <button type="button" ref={trigger} data-glass-host="" className="filter" aria-label={'Filter tasks, '+value} aria-expanded={open} onClick={()=>show(!open)}><Finish/>{value==='All'?(hidden.length?(3-hidden.length)+' of 3 rings':'Filter'):value==='Remaining'?'To do':'Done'}<ChevronDown size={15}/></button>
-    {open&&createPortal(<div ref={menu} className="filter-menu" data-glass-host="" role="group" aria-label="Filter tasks"
+    <button type="button" ref={trigger} data-glass-host="" className="filter" aria-label={'Filter tasks, '+value} aria-expanded={open} onClick={()=>show(!open)}><GlassPopupAnchor popup={popup}/>{value==='All'?(hidden.length?(3-hidden.length)+' of 3 rings':'Filter'):value==='Remaining'?'To do':'Done'}<ChevronDown size={15}/></button>
+    {visible&&createPortal(<div ref={menu} className="filter-menu" {...attrs} role="group" aria-label="Filter tasks"
       onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget)&&e.relatedTarget!==trigger.current)show(false)}}>
-      <Finish floating/>
+      <GlassPopupSurface popup={popup}/>
+      <div data-glass-list="">
       <div className="segment" aria-label="Task status">{['All','Remaining','Completed'].map((v,i)=><button type="button" key={v} aria-pressed={v===value} onClick={()=>{set(v);show(false)}}>{['All','To do','Done'][i]}</button>)}</div>
       <h3>Show on dial and timeline</h3>
       {rings.map((v,i)=><button key={v} className="filter-option" disabled={hidden.length===2&&!hidden.includes(i)} aria-pressed={!hidden.includes(i)} onClick={()=>toggle(i)}>{v}{!hidden.includes(i)&&<Check size={18}/>}</button>)}
       {hidden.length===2&&<small>Keep at least one ring visible.</small>}
+      </div>
     </div>,document.body)}
   </>
 }
