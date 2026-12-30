@@ -38,7 +38,7 @@ export function Form({event,task,day,any,state,save,setDay,toast,close}){
     if(!remove){
       if(!t.title.trim())return invalid(event?'Enter an event name.':'Enter a task name.')
       if(!from)return invalid('Pick a date.')
-      if(t.time!==null&&(!Number.isFinite(t.time)||!Number.isInteger(+t.len)||t.len<5||t.time+Number(t.len)>1440))return invalid('Use a block of at least 5 minutes ending by midnight.')
+      if(t.time!==null&&(!Number.isFinite(t.time)||!Number.isInteger(+t.len)||t.len<5||t.time+Number(t.len)>1440))return invalid('Choose an end time at least 5 minutes after the start, up to midnight.')
     }
     const next=remove?null:{event:event||!!t.major,major:!!t.major,title:t.title.trim(),from,days,time:t.time,len:Number(t.len)||30,color:t.color,notes:t.notes}
     pulse(1)
@@ -61,8 +61,8 @@ export function Form({event,task,day,any,state,save,setDay,toast,close}){
     {recurring&&<div className="segment">{['one','series'].map((v,i)=><button type="button" key={v} aria-pressed={scope===v} onClick={()=>{apply(v);choose(day);ask(false)}}>{i?'This & following':'Just this day'}</button>)}</div>}
     <div className="picker-field">Date<DateInput day={from} setDay={choose} disabled={scope==='series'}/></div>
     {t.time!==null&&<><div className="field-row">
-      <TimeField label="Start" value={t.time} full={state.prefs.full} onChange={n=>{remember(n);patch({time:n})}}/>
-      <label>Minutes<input type="text" inputMode="numeric" maxLength={4} required value={t.len} onChange={e=>patch({len:e.target.value.replace(/[^0-9]/g,'')})}/></label>
+      <TimeField label="Start time" value={t.time} full={state.prefs.full} onChange={n=>{remember(n);patch({time:n,len:Math.min(1440-n,t.len>=5?t.len:30)})}}/>
+      <TimeField label="End time" value={(t.time+Number(t.len))%1440} full={state.prefs.full} onChange={end=>patch({len:(end||1440)-t.time})}/>
     </div></>}
     {!occurrence&&<div><small className="repeat-hint">Repeat weekly · choose days</small><div className="days" aria-label="Repeat weekly">{[1,2,3,4,5,6,0].map(i=><button type="button" key={i} aria-label={'Repeat '+weekdays[i]} aria-pressed={days.includes(i)} onClick={()=>patch({days:days.includes(i)?days.filter(n=>n!==i):[...days,i]})}>{weekdays[i].slice(0,2)}</button>)}</div></div>}
     <div className="palette">{colors.map((c,i)=><button type="button" aria-pressed={t.color===i} aria-label={['Lime','Violet','Orange','Blue','Pink','Mint','Yellow'][i]} key={c} style={{background:c}} onClick={()=>patch({color:i})}>{t.color===i&&<Check size={18}/>}</button>)}</div>

@@ -32,19 +32,9 @@ export function useOutside(active,inside,close){
   },[active,inside])
 }
 
-// Keep the real canvas on screen while the dialog fades, including Android Back.
-export function dismissPanel(dialog,close){
-  if(!dialog?.open||matchMedia('(prefers-reduced-motion:reduce)').matches)return close()
-  if(dialog.dataset.closing)return
-  dialog.dataset.closing='true'
-  dialog.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.986)'}],
-    {duration:110,easing:'ease-in',fill:'forwards'})
-  setTimeout(()=>{if(dialog.isConnected)close()},110)
-}
-
 function Popup({name,close,children}){
   const ref=useRef()
-  const dismiss=()=>dismissPanel(ref.current,close)
+  const dismiss=close
   useLayoutEffect(()=>{
     const dialog=ref.current
     const locked=document.body.classList.contains('no-scroll')
