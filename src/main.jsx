@@ -3,7 +3,7 @@ import {MarkForm} from './marks.jsx'
 import {ActivityForm} from './recording.jsx'
 import {dayRows,finish as stopActivity} from './life.mjs'
 import {native,feedback,pulse} from './mobile.mjs'
-import {dismissTop} from './controls.jsx'
+import {dismissTop,dismissPanel} from './controls.jsx'
 import {useEffect,useRef,useState,useMemo,useCallback} from 'react'
 import {createRoot} from 'react-dom/client'
 import {ChartNoAxesColumn,CalendarDays,ChevronDown,Flame,Plus,Clock4,BookOpen,Settings} from 'lucide-react'
@@ -50,7 +50,8 @@ function App(){
   const count=rewards.streak
   const toast=text=>{clearTimeout(notice.current);say(text);notice.current=setTimeout(()=>say(''),2100)}
   const show=(type,id,any)=>setSheet({type,id,any})
-  const close=()=>setSheet(null)
+  const panel=useRef()
+  const close=()=>dismissPanel(panel.current,()=>setSheet(null))
   const goto=value=>{if(tab!==value){pulse(2);setFilter('All')};setTab(value);close();window.scrollTo(0,0)}
   const add=any=>show('new',null,any)
   const edit=useCallback(t=>t.live?toast('Finish recording to edit'):show(t.actual?'actual':'edit',t.id),[])
@@ -172,7 +173,7 @@ function App(){
         </GlassTabBarPanel>)}
       </GlassTabBar>
       <button className="fab" data-glass-skip="" aria-label={addName} onClick={primary} data-glass-host=""><Finish tinted/><Plus size={28}/></button>
-      {sheet&&<Sheet key={sheet.type} title={sheet.type==='choose'?'Add to '+pretty(day,{month:'short',day:'numeric'}):task?.actual?'Edit activity':task?.major?'Edit routine':task?.event?'Edit event':titles[sheet.type]} close={close}>
+      {sheet&&<Sheet panel={panel} key={sheet.type} title={sheet.type==='choose'?'Add to '+pretty(day,{month:'short',day:'numeric'}):task?.actual?'Edit activity':task?.major?'Edit routine':task?.event?'Edit event':titles[sheet.type]} close={close}>
         {sheet.type==='choose'&&<div className="add-choices">
           {[
             ['new','Task','Something to check off, or a routine like work or gym'],

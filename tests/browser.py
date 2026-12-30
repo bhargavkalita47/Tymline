@@ -89,6 +89,18 @@ with sync_playwright() as pw:
   snap('calendar')
   add()
   snap('choices')
+  if w==360:
+   click('.add-choices button:has-text("Reminder")')
+   click('button[aria-label="Type, Custom"]')
+   p.get_by_role('option',name='Birthday').wait_for()
+   p.wait_for_timeout(480)
+   snap('reminder')
+   assert p.locator('.choice-popup [role=option]').count()==6
+   assert p.evaluate("window.goBack()")
+   p.locator('.choice-popup').wait_for(state='detached')
+   assert p.get_by_role('dialog',name='Reminder').count()==1
+   button('Close')
+   add()
   click('.add-choices button:has-text("Payment")')
   fill('Payment name','Rent')
   def choose(field,item):

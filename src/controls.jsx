@@ -32,25 +32,36 @@ export function useOutside(active,inside,close){
   },[active,inside])
 }
 
+// Keep the real canvas on screen while the dialog fades, including Android Back.
+export function dismissPanel(dialog,close){
+  if(!dialog?.open||matchMedia('(prefers-reduced-motion:reduce)').matches)return close()
+  if(dialog.dataset.closing)return
+  dialog.dataset.closing='true'
+  const exit=dialog.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.986)'}],
+    {duration:110,easing:'ease-in',fill:'forwards'})
+  exit.onfinish=()=>{if(dialog.isConnected)close()}
+}
+
 function Popup({name,close,children}){
   const ref=useRef()
+  const dismiss=()=>dismissPanel(ref.current,close)
   useLayoutEffect(()=>{
     const dialog=ref.current
     const locked=document.body.classList.contains('no-scroll')
     document.body.classList.add('no-scroll')
-    layers.push(close)
+    layers.push(dismiss)
     dialog.showModal()
     return ()=>{
-      layers.splice(layers.indexOf(close),1)
+      layers.splice(layers.indexOf(dismiss),1)
       dialog.close()
       if(!locked)document.body.classList.remove('no-scroll')
     }
   },[])
   return createPortal(<dialog className="picker" ref={ref} aria-label={name}
-    onCancel={e=>{e.preventDefault();close()}}
-    onClick={e=>{e.stopPropagation();if(e.target===ref.current)close()}}>
+    onCancel={e=>{e.preventDefault();dismiss()}}
+    onClick={e=>{e.stopPropagation();if(e.target===ref.current)dismiss()}}>
     <Panel className="picker-body">
-      <div className="section-title"><h2>{name}</h2><button type="button" className="round" aria-label="Close picker" onClick={close} data-glass-host=""><Finish/><X size={19}/></button></div>
+      <div className="section-title"><h2>{name}</h2><button type="button" className="round" aria-label="Close picker" onClick={dismiss} data-glass-host=""><Finish/><X size={19}/></button></div>
       {children}
     </Panel>
   </dialog>,document.body)

@@ -558,3 +558,5 @@ summary{cursor:pointer}
 .choice-popup button:focus-visible{outline-offset:-2px}
 .picker-value span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 [data-ending-style]{pointer-events:none}
+dialog[data-closing]::backdrop{animation:veil .11s ease-in reverse forwards}
+dialog[data-closing]>*{pointer-events:none}

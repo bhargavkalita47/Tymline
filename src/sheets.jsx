@@ -2,12 +2,11 @@ import {Panel,Card,Finish,GlassToggle} from './components/liquid-glass/finish'
 import {Trends} from './stats.jsx'
 import {native,pulse,parseBackup} from './mobile.mjs'
 import {DateInput,TimeField,useOutside,Confirm} from './controls.jsx'
-import {useEffect,useLayoutEffect,useRef,useState} from 'react'
+import {useEffect,useLayoutEffect,useState} from 'react'
 import {Check,Trash2,ChevronRight,X,Flame,Moon} from 'lucide-react'
 import {randomColor,colors,hhmm,minutes,plan,total,change,pretty,date,range,shift,duration,journalStats,openSlot,weekdays} from './model.mjs'
 
-export function Sheet({children,close,title}){
-  const ref=useRef()
+export function Sheet({children,close,title,panel:ref}){
   useLayoutEffect(()=>{
     const d=ref.current
     d.showModal()
