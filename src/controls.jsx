@@ -37,9 +37,9 @@ export function dismissPanel(dialog,close){
   if(!dialog?.open||matchMedia('(prefers-reduced-motion:reduce)').matches)return close()
   if(dialog.dataset.closing)return
   dialog.dataset.closing='true'
-  const exit=dialog.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.986)'}],
+  dialog.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.986)'}],
     {duration:110,easing:'ease-in',fill:'forwards'})
-  exit.onfinish=()=>{if(dialog.isConnected)close()}
+  setTimeout(()=>{if(dialog.isConnected)close()},110)
 }
 
 function Popup({name,close,children}){
@@ -78,7 +78,7 @@ export function DateInput({day,setDay,children,disabled=false}){
       onClick={()=>{show(day)}}>{!children&&<Finish/>}{children||<>{pretty(day,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}<ChevronDown size={16}/></>}</button>
     {cursor&&<Popup name="Choose date" close={()=>show(null)}>
       <div className="reel-frame"><GlassDateReel readSelection={readSelection} mode="date" aria-label="Date" locale="en-GB" intro={false}
-        min="1000-01-01" max="9999-12-31" defaultValue={day} onValueChange={v=>{if(v){show(v)}}}/></div>
+        min="1000-01-01" max="9999-12-31" defaultValue={day} onValueChange={v=>{if(v)show(current=>current===null?null:v)}}/></div>
       <button type="button" className="primary" data-glass-host="" onClick={()=>choose(readSelection.current?.()??cursor)}><Finish tinted/>Set {pretty(cursor,{month:'short',day:'numeric',year:'numeric'})}</button>
       <button type="button" className="pick-today" onClick={()=>choose(today)}>Today</button>
     </Popup>}
@@ -92,7 +92,7 @@ export function TimeField({label,value,full,onChange}){
     <button type="button" className="picker-value" aria-label={label+', '+clock(value,full)} aria-haspopup="dialog" aria-expanded={draft!==null} onClick={()=>update(value)} data-glass-host=""><Finish/>{clock(value,full)}<ChevronDown size={16}/></button>
     {draft!==null&&<Popup name={label} close={()=>update(null)}>
       <div className="reel-frame"><GlassDateReel readSelection={readSelection} mode="time" aria-label={label} intro={false} hourCycle={full?24:12} locale={full?'en-GB':'en-US'}
-        defaultValue={hhmm(value)} onValueChange={v=>{if(v){update(minutes(v))}}}/></div>
+        defaultValue={hhmm(value)} onValueChange={v=>{if(v)update(current=>current===null?null:minutes(v))}}/></div>
       <button type="button" className="primary" onClick={() =>{onChange(readSelection.current?minutes(readSelection.current()):draft);update(null)}} data-glass-host=""><Finish tinted/>Set {clock(draft,full)}</button>
     </Popup>}
   </div>
