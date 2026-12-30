@@ -7,6 +7,7 @@ with sync_playwright() as pw:
   p.set_default_timeout(5000)
   errors=[]
   p.on('pageerror',lambda e:(errors.append(str(e)),print('ERROR',e)))
+  p.add_init_script('window.ticks=[]; window.TymlineFeedback={pulse:k=>ticks.push(k)}')
   p.goto(Path('dist/index.html').resolve().as_uri())
   def click(sel):p.locator(sel).first.click()
   def button(name):p.get_by_role('button',name=name,exact=True).first.click()
@@ -17,7 +18,24 @@ with sync_playwright() as pw:
    p.wait_for_timeout(180)
    p.screenshot(path=str(w)+n+'.png')
   def state():return p.evaluate("JSON.parse(localStorage['tymline.v1'])")
+  def centered():
+   p.wait_for_timeout(160)
+   box=p.locator('dialog[open]').first.bounding_box()
+   assert abs(box['x']+box['width']/2-w/2)<3 and abs(box['y']+box['height']/2-422)<3,box
+  click('.heading .tools .round' if w<800 else '.desktop-bar .tools .round')
+  centered()
+  button('Close')
   add()
+  centered()
+  for target in ['.sheet .picker-field button','.sheet .field-row .picker-field button']:
+   click(target)
+   reel=p.locator('[data-reel]').first
+   reel.hover()
+   p.wait_for_timeout(150)
+   p.evaluate('ticks.length=0')
+   p.mouse.wheel(0,160)
+   p.wait_for_function('ticks.includes(2)')
+   button('Close picker')
   fill('Task name','Office')
   button('Commitment')
   fill('Duration (min)','480')
@@ -53,6 +71,18 @@ with sync_playwright() as pw:
   assert p.get_by_text('Paid',exact=True).count()==1
   tab('Insights')
   snap('insights')
+  for scope in ['Day','Month','Year','Week']:button(scope)
+  tab('Planner')
+  click('.task-main:has-text("Study")')
+  button('Delete task')
+  thumb=p.locator('.slide-track button').bounding_box()
+  track=p.locator('.slide-track').bounding_box()
+  p.mouse.move(thumb['x']+20,thumb['y']+20)
+  p.mouse.down()
+  p.mouse.move(track['x']+track['width']-12,thumb['y']+20,steps=12)
+  p.mouse.up()
+  p.locator('dialog').wait_for(state='hidden')
+  assert len(state()['tasks'])==1
   assert not errors
   print(w,'ok')
   p.close()

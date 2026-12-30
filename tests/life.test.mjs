@@ -42,3 +42,9 @@ test('backup restores new fields and rejects incomplete activity data',()=>{
  assert.throws(()=>parseBackup(JSON.stringify({...s,activities:[s.running]})))
  assert.throws(()=>parseBackup(JSON.stringify({...s,marks:[{}]})))
 })
+test('one-day override keeps the original commitment on the next week',()=>{
+ const c={id:'gym',title:'Gym',time:420,len:60,days:[3],major:true,event:true,from:d,color:2}
+ const s=change({...start(),tasks:[c]},d,c,{...c,days:[],time:600},'one')
+ assert.deepEqual(dayRows(s,d).map(t=>t.time),[600])
+ assert.deepEqual(dayRows(s,shift(d,7)).map(t=>t.time),[420])
+})

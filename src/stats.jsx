@@ -18,6 +18,7 @@ export function Trends({state,day,today,now}){
     {bar('Recorded',r.actual,'#ad9aff',max)}
     <p>{fmt(r.free)} unallocated · {fmt(r.missing)} elapsed without a recording</p>
     <p>Previous {period.toLowerCase()} · {fmt(prev.planned)} planned, {fmt(prev.actual)} recorded</p>
+    {r.actual>0&&prev.actual>0&&<p>You recorded {fmt(Math.abs(r.actual-prev.actual))} {r.actual>=prev.actual?'more':'less'} than in the previous {period.toLowerCase()}.</p>}
     {r.accuracy!==null&&<p>{r.accuracy}% estimate accuracy for matching names on the same day</p>}
     {rings.map((name,i)=>{
       const items=r.groups.filter(g=>g.ring===i)

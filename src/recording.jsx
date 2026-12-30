@@ -2,7 +2,7 @@ import {useState,useEffect} from 'react'
 import {Play,Square,Trash2,Check} from 'lucide-react'
 import {begin,finish} from './life.mjs'
 import {native,pulse} from './mobile.mjs'
-import {colors,key,pad,clock} from './model.mjs'
+import {colors,key,pad,duration} from './model.mjs'
 import {DateInput,TimeField,Confirm} from './controls.jsx'
 
 export function Hub({children,state,save,toast}){
@@ -60,7 +60,7 @@ export function ActivityForm({task,state,save,close,setDay}){
   return <form onSubmit={e=>{e.preventDefault();if(row.end>row.start)commit(false)}}>
     <input aria-label="Activity name" value={row.title} maxLength={110} onChange={e=>set({...row,title:e.target.value})}/>
     {field('start','Start')}{field('end','End')}
-    <small>{row.end>row.start?Math.round((row.end-row.start)/1000)+' seconds':'End must be after start'}</small>
+    <small>{row.end>row.start?duration(Math.floor((row.end-row.start)/60000))+' '+Math.floor((row.end-row.start)/1000%60)+'s':'End must be after start'}</small>
     <div className="palette">{colors.map((c,i)=><button key={c} type="button" aria-label={c} style={{background:c}} onClick={()=>set({...row,color:i})}>{row.color===i&&<Check size={18}/>}</button>)}</div>
     {del?<Confirm label="Slide to delete activity" cancel={()=>ask(false)} action={()=>commit(true)}/>:<div className="actions"><button type="button" className="danger" aria-label="Delete activity" onClick={()=>ask(true)}><Trash2 size={20}/></button><button disabled={row.end<=row.start} className="primary">Save changes</button></div>}
   </form>

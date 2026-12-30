@@ -145,6 +145,10 @@ export function Dial({tasks,day,today,now,state,edit,save,toast}){
           <line x1={x} y1={y} x2={x2} y2={y2} stroke="#101014" strokeWidth="6" strokeLinecap="round"/>
           <line x1={x} y1={y} x2={x2} y2={y2} stroke="white" strokeWidth="3" strokeLinecap="round"/>
         </g>}
+        {blocks.filter(t=>t.actual&&(t.live||t.len<6)).map(t=>{
+          const [cx,cy]=point(t.time+(t.live?t.len:t.len/2),radius(t))
+          return <circle key={'point'+t.id} cx={cx} cy={cy} r="3.5" fill={colors[t.color]} pointerEvents="none"/>
+        })}
         {focus&&!focus.actual&&['start','end'].map((edge,i)=>{
           const boundary=focus.time+i*focus.len
           const spread=Math.max(0,52-Math.min(focus.len,1440-focus.len)/2)
