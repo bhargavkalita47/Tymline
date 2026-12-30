@@ -1,5 +1,5 @@
 import {Card,Finish,GlassToggle} from './components/liquid-glass/finish'
-import {GlassSearch} from './components/liquid-glass/fast'
+import {GlassSearch} from './components/liquid-glass/glass-search'
 import {useOutside,Confirm} from './controls.jsx'
 import {useState,useLayoutEffect,useRef} from 'react'
 import {ChevronLeft,ChevronDown,Check,Trash2,ArrowUp,ArrowDown,Type,Heading2,Quote,List,SquareCheckBig,Plus,NotebookPen,Search,Minus,CalendarDays,Copy,Ellipsis,BookOpen} from 'lucide-react'

@@ -10,7 +10,7 @@ export const Finish=memo(function Finish({tinted=false,floating=false}){
     pull={false} swell={false} flash={0}/>
 })
 export function Card(props){
-  return <GlassCard {...props} uniformBackdrop adaptive={false} surface="frosted"/>
+  return <GlassCard {...props}/>
 }
 export function GlassToggle({on}){
   return <i className="glass-track" aria-hidden="true">

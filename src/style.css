@@ -24,11 +24,10 @@ small{font-size:13px;color:var(--muted)}
 .primary,.fab,.tool-row .finish{background:var(--accent);color:#081122;font-size:14px;font-weight:650;border-radius:50px;padding:0 18px;height:44px}
 .fab{display:none}
 .dock{position:absolute;left:50%;top:25px;translate:-50% 0;z-index:5;width:min(44vw,493px)!important}
-.dock [role=tablist]{background:#22232b;color:#b5b6c1;height:54px}
+.dock [role=tablist]{height:54px}
 .dock [role=tab]{flex-direction:row;gap:7px;font-size:13px;letter-spacing:-.02em;font-weight:570}
 .dock [role=tab] span:first-child{height:20px;width:20px}
 .dock [role=tab][aria-selected=true]{color:var(--accent)}
-.dock [data-glass-highlight]{background:#ffffff12}
 main{padding-top:28px;animation:appear .25s ease-out}
 .heading{margin-bottom:28px}
 .heading .tools{display:none}
@@ -259,7 +258,7 @@ dialog[open]{animation:rise .22s ease-out}
  .task-main strong{font-size:15px}
  .app:after{content:'';position:fixed;bottom:0;left:0;right:0;height:calc(110px + var(--safe));background:linear-gradient(transparent,var(--bg) 96%);pointer-events:none;z-index:3}
  .dock{position:fixed;top:auto;left:calc(50% - 36px);bottom:calc(16px + var(--safe));width:min(calc(100% - 100px),386px)!important}
- .dock [role=tablist]{height:64px;background:#262730;}
+ .dock [role=tablist]{height:64px;}
  .dock [role=tab]{flex-direction:column;font-size:10px;gap:4px;letter-spacing:-.005em}
  .dock [role=tab] span:first-child{width:22px;height:22px}
  .fab{display:flex;position:fixed;bottom:calc(18px + var(--safe));right:max(14px,50% - 229px);width:60px;height:60px;z-index:6;box-shadow:0 3px 18px #0004}
@@ -473,11 +472,6 @@ html,body{overflow-x:clip}
 :where(.tools,.timeline,.calendar-actions) button[data-glass-host],.timeline .filter,.empty,.search-box,.note-card,.write-entry,.metric,.calendar-box,.task-card{background:linear-gradient(115deg,#ffffff02,transparent 55%),#222329}
 .empty,.metric,.calendar-box{box-shadow:inset 2px 0 3px #ffffff29,inset -2px 0 3px #ffffff1f,inset 0 1px 4px #ffffff0b,inset 0 -1px 4px #ffffff0c}
 .fab,.primary[data-glass-host]{box-shadow:inset 1px 1px 2px #ffffff85,inset -1px -1px 2px #ffffff66,inset 0 0 10px #103ea788,0 3px 14px #0004}
-.dock [role=tablist]{display:flex;isolation:isolate;position:relative;padding:4px 8px;border-radius:99px;touch-action:pan-y;user-select:none;color:#b5b6c1;background:rgba(53,55,61,.82);backdrop-filter:blur(13px);box-shadow:var(--rim),0 4px 18px #0004}
-.dock [role=tab]{position:relative;flex:1;padding:0 2px;line-height:1.2;border-radius:40px;font-weight:600}
-.dock [role=tab] svg{width:100%;height:100%}
-.dock [data-glass-highlight]{position:absolute;left:4px;inset-block:4px;width:calc(25% + 4px);border-radius:50px;transition:transform .19s cubic-bezier(.23,.85,.28,1),background .12s;pointer-events:none}
-.dock .sliding [data-glass-highlight]{transition:none;background:#ffffff20;box-shadow:var(--rim)}
 main{animation:appear .14s ease-out}
 dialog:not(.picker){inset:0;margin:auto;border-radius:27px;width:min(490px,calc(100% - 28px));max-height:calc(100dvh - 36px);overflow:auto}
 dialog[open],.filter-menu,.search-list{animation:open-glass .12s ease-out}
@@ -492,9 +486,6 @@ dialog[open]::backdrop{animation:veil .14s ease-out}
 .filter-menu{position:fixed;z-index:30;display:grid;gap:5px;padding:10px;border-radius:24px;max-height:calc(100dvh - 16px);overflow:auto;animation-duration:.1s;box-shadow:var(--rim),0 10px 32px #0006;background:#24252cf7}
 .filter-menu h3{padding:5px 12px;font-size:14px;color:var(--muted)}
 .filter-menu .filter-option{font-size:15px}
-.slide-track{position:relative;display:flex;align-items:center;justify-content:center;height:50px;border-radius:28px;background:#34353f;color:#dedee3;padding:0 9px 0 50px;text-align:center;font-size:13px;user-select:none}
-.confirm .slide-track button{position:absolute;left:4px;top:4px;min-height:0;width:42px;height:42px;padding:0;touch-action:none;border-radius:50%;background:#565761;color:white;box-shadow:var(--rim);transition:transform .14s}
-.confirm .slide-track button:active{transition:none}
 .journal-search{position:relative;z-index:2}
 .search-box{display:flex;align-items:center;gap:9px;border-radius:25px;padding:0 15px;height:46px;color:var(--muted)}
 .search-box input{flex:1;color:var(--ink);min-width:0;background:none;outline:none}

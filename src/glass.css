@@ -1,3 +1,7 @@
 @import "tailwindcss" source(none);
 @source "./components/liquid-glass/glass-date-reel.tsx";
 @custom-variant dark (&:where(.dark,.dark *));
+@source "./components/liquid-glass/glass-tab-bar.tsx";
+@source "./components/liquid-glass/glass-slide-to-confirm.tsx";
+@source "./components/liquid-glass/glass-search.tsx";
+@source "./components/liquid-glass/glass-card.tsx";
