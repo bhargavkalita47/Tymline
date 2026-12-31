@@ -5,7 +5,7 @@ import {native,pulse,parseBackup} from './mobile.mjs'
 import {DateInput,TimeField,useOutside,Confirm} from './controls.jsx'
 import {useEffect,useLayoutEffect,useState} from 'react'
 import {Check,Trash2,ChevronRight,X,Flame,Moon} from 'lucide-react'
-import {randomColor,colors,hhmm,minutes,plan,total,change,pretty,date,range,shift,duration,journalStats,openSlot,weekdays,key} from './model.mjs'
+import {repeatConflict,restoreDate,spanMinutes,clock,randomColor,colors,hhmm,minutes,plan,total,change,pretty,date,range,shift,duration,journalStats,openSlot,weekdays,key} from './model.mjs'
 
 export {Pane as Sheet}
 function Preference({on,toggle,children}){
@@ -41,18 +41,35 @@ export function Form({event,task,day,any,state,save,setDay,toast,close,block,set
   const recurring=task?.days.length>0
   const occurrence=recurring&&scope==='one'
   const days=occurrence?[]:t.days
+  const conflict=!task&&days.length&&t.title.trim()?repeatConflict(state,{...t,from,days,event:event||!!t.major}):null
+  const skipped=conflict?.restore
+  function restore(){
+    const updated=restoreDate(state,from,skipped)
+    save({...updated,prefs:{...state.prefs,hidden:[]}})
+    setDay(from)
+    setFilter('All')
+    close()
+    toast('Restored this date')
+  }
   function invalid(message){pulse(3);report(message)}
   function commit(remove=false){
     if(!remove){
       if(!t.title.trim())return invalid(event?'Enter an event name.':t.major?'Name your time block.':'Enter a task name.')
       if(!from)return invalid('Pick a date.')
-      if(t.time!==null&&(!Number.isFinite(t.time)||!Number.isInteger(+t.len)||t.len<5||t.time+Number(t.len)>1440))return invalid('Choose an end time at least 5 minutes after the start, up to midnight.')
+      if(t.time!==null&&(!Number.isFinite(t.time)||!Number.isInteger(+t.len)||t.len<5||t.len>1440))return invalid('Choose different times at least 5 minutes apart.')
     }
+    if(!remove&&conflict)return invalid(skipped?'Use Restore to bring back the original shift.':'This repeat overlaps an existing schedule. Edit the existing plan or change the time or days.')
     if(!remove&&t.notify&&!days.length&&!(task?.notify&&from===day&&alertMinute===(task.time??task.notifyTime))&&+new Date(from+'T'+hhmm(alertMinute))<=Date.now())
       return invalid('This notification time has passed. Pick a later time or turn off Notify me.')
     const next=remove?null:{event:event||!!t.major,major:!!t.major,title:t.title.trim(),from,days,time:t.time,len:Number(t.len)||30,color:t.color,notes:t.notes,notify:!!t.notify,notifyTime:alertMinute}
+    // Opening and saving an unchanged occurrence must not detach it.
+    if(occurrence&&next&&from===day&&next.title===task.title&&next.time===task.time&&
+      next.len===task.len&&next.color===task.color&&next.notes===task.notes&&
+      next.event===!!task.event&&next.major===!!task.major&&next.notify===!!task.notify&&
+      (!next.notify||alertMinute===(task.time??task.notifyTime)))return close()
     pulse(1)
-    const updated=change(state,day,task,next,scope)
+    const action=del==='stop'?'series':scope
+    const updated=change(state,day,task,next,action)
     if(next){
       setFilter('All')
       if(updated.prefs.hidden?.length)updated.prefs={...updated.prefs,hidden:[]}
@@ -64,7 +81,7 @@ export function Form({event,task,day,any,state,save,setDay,toast,close,block,set
       setDay(target)
     }
     close()
-    if(remove)toast('Removed')
+    if(remove)toast(action==='series'?'Repeat ended':'Removed')
   }
   return <form noValidate onSubmit={e=>{e.preventDefault();if(!del&&(!e.nativeEvent.submitter||e.nativeEvent.submitter.matches('.primary')))commit()}}>
     {!event&&<Tabs className="plan-tabs" aria-label="Plan type"
@@ -78,9 +95,10 @@ export function Form({event,task,day,any,state,save,setDay,toast,close,block,set
       onValueChange={v=>{apply(v);choose(day);ask(false)}}/>}
     <div className="picker-field">Date<DateInput day={from} setDay={choose} disabled={scope==='series'}/></div>
     {t.time!==null&&<><div className="field-row">
-      <TimeField label="Start" value={t.time} full={state.prefs.full} onChange={n=>{remember(n);patch({time:n,len:Math.min(1440-n,t.len>=5?t.len:30)})}}/>
-      <TimeField label="End" value={(t.time+Number(t.len))%1440} full={state.prefs.full} onChange={end=>patch({len:(end||1440)-t.time})}/>
-    </div></>}
+      <TimeField label="Start" value={t.time} full={state.prefs.full} onChange={n=>{remember(n);patch({time:n,len:t.len>=5?t.len:30})}}/>
+      <TimeField label="End" value={(t.time+Number(t.len))%1440} full={state.prefs.full} onChange={end=>patch({len:spanMinutes(t.time,end)})}/>
+    </div>
+    {t.time+t.len>=1440&&<small className="repeat-hint">Ends next day · {duration(t.len)}</small>}</>}
     <Notify on={t.notify} change={notify=>patch({notify})} detail={t.notify&&t.time!=null?'At start':undefined}>
       {t.time===null&&<TimeField label="Notify at" value={alertMinute} full={state.prefs.full} onChange={notifyTime=>patch({notifyTime})}/>}
     </Notify>
@@ -89,7 +107,9 @@ export function Form({event,task,day,any,state,save,setDay,toast,close,block,set
     <div className="palette">{colors.map((c,i)=><button type="button" aria-pressed={t.color===i} aria-label={['Lime','Violet','Orange','Blue','Pink','Mint','Yellow'][i]} key={c} style={{background:c}} onClick={()=>patch({color:i})}>{t.color===i&&<Check size={18}/>}</button>)}</div>
     <label>Notes<Card className="note-field"><textarea rows={2} value={t.notes} onChange={e=>patch({notes:e.target.value})}/></Card></label></details>
     {error&&<p role="alert" className="warn">{error}</p>}
-    {del?<Confirm label={scope==='series'?'Remove future tasks':event?'Slide to delete event':'Slide to delete task'} cancel={()=>ask(false)} action={()=>commit(true)}/>:
+    {skipped&&<button type="button" className="primary" onClick={restore} data-glass-host=""><Finish tinted/>Restore {pretty(from,{month:'short',day:'numeric'})} · {skipped.time==null?'Anytime':clock(skipped.time,state.prefs.full)+' · '+duration(skipped.len)}</button>}
+    {(recurring||task?.seriesId&&state.tasks.some(v=>v.days.length&&(v.seriesId||v.id)===task.seriesId&&(!v.until||v.until>day)))&&!del&&<button type="button" className="cancel-slide" style={{width:'100%',color:'#ff9090',padding:10}} onClick={()=>ask('stop')}>End repeat from {pretty(day)}</button>}
+    {del?<Confirm label={del==='stop'||scope==='series'?'Delete from '+pretty(day)+' onward':recurring?'Only '+pretty(day):event?'Slide to delete event':'Slide to delete task'} cancel={()=>ask(false)} action={()=>commit(true)}/>:
     <div className="actions">{task&&<Button className="danger" type="button" aria-label={event?'Delete event':t.major?'Delete time block':'Delete task'} onClick={()=>ask(true)}><Trash2 size={20}/></Button>}
       <button className="primary" type="submit" data-glass-host=""><Finish tinted/>{task?'Save':'Add'}</button></div>}
   </form>

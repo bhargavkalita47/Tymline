@@ -103,7 +103,7 @@ export function Dial({tasks,day,today,now,state,edit,save,toast,open,covered}){
   tasks=tasks.filter(t=>layout.some(v=>v.id===ring(t)))
   const blocks=tasks.filter(t=>t.time!=null).map(t=>demo?.id===t.id?demo:t)
   const focus=blocks.find(t=>t.id===selected)
-  const zones=focus&&!focus.actual?dialTargets(focus,radius(focus),diameter):null
+  const zones=focus&&!focus.actual&&!focus.source?dialTargets(focus,radius(focus),diameter):null
   useOutside(!!focus,'.dial .arc,.dial .hub,.dial-area .hint',()=>{if(!drag.current)select(null)})
   const time=now.getHours()*60+now.getMinutes()
   const [x,y]=point(time,96),[x2,y2]=point(time,155)
@@ -125,7 +125,7 @@ export function Dial({tasks,day,today,now,state,edit,save,toast,open,covered}){
   }
   function down(e,t,edge){
     if(e.button!==0||drag.current)return
-    if(t.actual){if(!t.live)select(t.id);return}
+    if(t.actual||t.source){if(!t.live)select(t.id);return}
     e.preventDefault()
     svg.current.setPointerCapture(e.pointerId)
     drag.current={t,edge,id:e.pointerId,last:angle(e,svg.current),delta:0,x:e.clientX,y:e.clientY}
@@ -226,7 +226,7 @@ const TaskRow=memo(function TaskRow({t,mark,edit,full}){
   const click=useRef(0)
   const timed=t.time!=null
   const [time,period]=timed?clock(Math.floor(t.time),full).split(' '):[]
-  const meta=[t.actual?t.live?'Recording':'Recorded':t.major?'Block':t.event?'Event':'',timed?(t.len<1?Math.floor(t.len*60)+'s':duration(Math.round(t.len))):''].filter(Boolean).join(' · ')
+  const meta=[t.carry?'From yesterday':t.source?'Continues tomorrow':'',t.actual?t.live?'Recording':'Recorded':t.major?'Block':t.event?'Event':'',timed?(t.len<1?Math.floor(t.len*60)+'s':duration(Math.round(t.len))):''].filter(Boolean).join(' · ')
   const color=colors[t.color]
   function pointerDown(e){
     if(t.event||e.button!==0||e.target.closest(".complete-task"))return
@@ -264,7 +264,7 @@ const TaskRow=memo(function TaskRow({t,mark,edit,full}){
       <Card className="task-card" style={{transform:'translateX('+offset+'px)',transition:offset?'none':undefined}}>
         <button className="task-main" onClick={()=>edit(t)}><i className="color-bar"/>
           <span><strong>{t.title}</strong>
-          {(meta||t.notify)&&<small>{meta}{t.notify&&!t.done&&<span className="bell"><Bell size={13} aria-label="Notification enabled"/>{!timed&&clock(t.notifyTime??540,full)}</span>}</small>}</span>
+          {(meta||t.notify)&&<small>{meta}{t.notify&&!t.carry&&!t.done&&<span className="bell"><Bell size={13} aria-label="Notification enabled"/>{!timed&&clock(t.notifyTime??540,full)}</span>}</small>}</span>
         </button>
         {!t.event&&<div className="complete-task"><Checkbox theme="dark" label={'Complete '+t.title} shape="circle" color="#488aff" checked={!!t.done} onChange={on=>mark(t,on)}/></div>}
       </Card>

@@ -41,16 +41,57 @@ export function occurs(state,t,day) {
   return t.days.length ? t.days.includes(date(day).getDay()) : t.from===day
 }
 export function plan(state,day) {
-  return state.tasks.filter(t=>occurs(state,t,day))
-    .sort((a,b)=>(a.time??Infinity)-(b.time??Infinity))
-    .map(t=>{
-      const value=state.log[day]?.[t.id]||0
-      return {...t,value,done:value>=(t.goal??1)}
-    })
+  const rows=[],yesterday=shift(day,-1)
+  for(const t of state.tasks){
+    const end=t.time==null?0:t.time+t.len
+    function add(on,part){
+      const value=state.log[on]?.[t.id]||0
+      rows.push({...t,value,done:value>=(t.goal??1),...part})
+    }
+    // Only the view is split. Editing, completion and alarms belong to the start date.
+    if(end>1440&&occurs(state,t,yesterday))
+      add(yesterday,{id:t.id+':carry',source:t.id,on:yesterday,carry:true,time:0,len:end-1440})
+    if(occurs(state,t,day))
+      add(day,end>1440?{source:t.id,on:day,len:1440-t.time}:null)
+  }
+  return rows.sort((a,b)=>(a.time??Infinity)-(b.time??Infinity))
+}
+export const spanMinutes=(start,end)=>(end-start+1440)%1440
+const family=t=>t.seriesId||t.id
+const sameName=(a,b)=>a.title.trim().toLowerCase()===b.title.trim().toLowerCase()
+  &&!!a.major===!!b.major&&!!a.event===!!b.event
+
+// Resolve a skipped date before creating another overlapping weekly rule.
+export function repeatConflict(state,next){
+  if(!next.days.length)return null
+  const day=next.from,weekday=date(day).getDay()
+  const candidates=state.tasks.filter(t=>sameName(t,next)&&t.days.some(d=>next.days.includes(d))
+    &&(!t.until||day<t.until)&&(!t.archived||day<t.archived))
+  for(const t of candidates){
+    if(!next.days.includes(weekday)||!state.skip[day]?.includes(t.id)||
+      !occurs({...state,skip:{}},t,day))continue
+    if(state.tasks.some(v=>family(v)===family(t)&&occurs(state,v,day)))continue
+    if(next.days.length===t.days.length&&next.days.every(d=>t.days.includes(d)))
+      return {restore:t}
+  }
+  return candidates.some(t=>t.time===next.time)?{duplicate:true}:null
+}
+export function restoreDate(state,day,t){
+  const skip={...state.skip,[day]:state.skip[day].filter(id=>id!==t.id)}
+  if(!skip[day].length)delete skip[day]
+  return {...state,skip}
+}
+export function stopSeries(state,day,original){
+  const tasks=state.tasks.flatMap(t=>{
+    if(family(t)!==family(original)||t.until&&t.until<=day)return [t]
+    if(t.from>=day)return []
+    return t.days.length?[{...t,until:day}]:[t]
+  })
+  return {...state,tasks}
 }
 export function total(tasks) {
   const scheduled=tasks
-  tasks=tasks.filter(t=>!t.event)
+  tasks=tasks.filter(t=>!t.event&&!t.carry)
   const done=tasks.filter(t=>t.done).length
   return {done, count:tasks.length, pct:tasks.length?Math.round(done/tasks.length*100):0,
     duration:scheduled.reduce((n,t)=>n+(t.time!==null?t.len:0),0)}
@@ -61,6 +102,7 @@ export function record(state,day,id,value) {
 }
 // An edit from this date splits the routine. Prior occurrences retain their old labels and targets.
 export function change(state,day,original,next,scope='one') {
+  if(original&&!next&&scope==='series')return stopSeries(state,day,original)
   let {tasks,skip,log}=state
   if (original) {
     const id=original.id
@@ -74,6 +116,7 @@ export function change(state,day,original,next,scope='one') {
     const id=uid()
     const {done,value,until,starter,archived,breaks,...data}=next
     const task={...data,id}
+    if(original&&(original.days.length||original.seriesId))task.seriesId=family(original)
     if (scope==='series'&&original){
       if (original.until) task.until=original.until
       if (original.archived) task.archived=original.archived

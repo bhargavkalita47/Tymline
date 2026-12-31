@@ -51,7 +51,8 @@ function App(){
   const notice=useRef(),previous=useRef(today)
   const tasks=useMemo(()=>dayRows(state,day),[state.tasks,state.log,state.skip,state.activities,state.running,day,now])
   const rewards=useMemo(()=>journalStats(state.notes,today),[state.notes,today])
-  const task=tasks.find(t=>t.id===sheet?.id)
+  const row=tasks.find(t=>t.id===sheet?.id)
+  const task=row?.source?state.tasks.find(t=>t.id===row.source):row
   const count=rewards.streak
   const toast=text=>{clearTimeout(notice.current);say(text);notice.current=setTimeout(()=>say(''),2100)}
   const show=(type,id,any)=>setSheet({type,id,any})
@@ -63,7 +64,7 @@ function App(){
   const entry=n=>{open(n);window.scrollTo(0,0)}
   const mark=useCallback((t,done)=>{
     if(t.event||done===t.done)return
-    save(s=>record(s,day,t.id,done?(t.goal??1):0))
+    save(s=>record(s,t.on??day,t.source??t.id,done?(t.goal??1):0))
     pulse(done?1:0)
   },[day])
   const finish=()=>{open(null);window.scrollTo(0,0)}
@@ -197,7 +198,7 @@ function App(){
           ].map(([type,label,detail,icon])=><Card className="choice-card" surface="liquid" tint={0.91} blur={18} optics={choiceOptics} key={type}><button onClick={()=>show(type)}>
              <span className="kind-icon">{icon}</span><span><strong>{label}</strong>{detail&&<small>{detail}</small>}</span><ChevronRight size={16}/></button></Card>)}
         </div>}
-        {['edit','new','block','event'].includes(sheet.type)&&<Form rename={title=>setSheet(current=>current&&current.type===sheet.type?{...current,title}:current)} block={sheet.type==='block'} event={sheet.type==='event'||!!task?.event&&!task?.major} {...context} any={sheet.any}/>}
+        {['edit','new','block','event'].includes(sheet.type)&&<Form rename={title=>setSheet(current=>current&&current.type===sheet.type?{...current,title}:current)} block={sheet.type==='block'} event={sheet.type==='event'||!!task?.event&&!task?.major} {...context} day={row?.on??day} any={sheet.any}/>}
         {['bill','mark'].includes(sheet.type)&&<MarkForm payment={sheet.type==='bill'} {...context} markId={sheet.id}/>}
         {sheet.type==='actual'&&task&&<ActivityForm {...context}/>}
         {sheet.type==='settings'&&<Preferences {...context}/>}

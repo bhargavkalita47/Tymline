@@ -72,7 +72,7 @@ export function report(s,day,today,period,now=Date.now()){
     planned+=p.total
     actual+=a.total
     if(d<=today){days++;if(journal.has(d))entries++}
-    for(const t of rows)if(!t.event){count++;if(t.done)done++}
+    for(const t of rows)if(!t.event&&!t.carry){count++;if(t.done)done++}
     if(s.sleep[d]){
       nights++;sleep+=s.sleep[d].diff
       const [h,m]=s.sleep[d].wake.split(':').map(Number)
