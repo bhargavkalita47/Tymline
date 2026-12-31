@@ -153,7 +153,7 @@ function App(){
     <button aria-label="Settings" className="round" onClick={()=>show('settings')} data-glass-host=""><Finish/><Settings size={21}/></button></div>
   return <>
     {!persisted&&<p role="alert" className="storage-error">Storage unavailable. Changes may be lost when you close Tymline.</p>}
-    {editor?<Editor base={editor} close={finish} persisted={persisted} update={write} remove={n=>{save({...state,notes:state.notes.filter(b=>b.id!==n.id)});finish();toast('Entry deleted')}}/>:
+    {editor?<Editor full={state.prefs.full} base={editor} close={finish} persisted={persisted} update={write} remove={n=>{save({...state,notes:state.notes.filter(b=>b.id!==n.id)});finish();toast('Entry deleted')}}/>:
     <div className="app">
       <header className="desktop-bar">
         <button className="brand" onClick={goToday}>
@@ -181,7 +181,7 @@ function App(){
             </div>
             {tab==='day'&&<div className="columns"><Dial {...context} tasks={shown} covered={!!sheet}/>{timeline}</div>}
             {tab==='calendar'&&<Calendar {...context} goto={goto} note={()=>{goto('journal');if(!state.notes.some(n=>n.day===day))entry(emptyNote(day))}}>{timeline}</Calendar>}
-            {tab==='journal'&&<Journal rewards={rewards} notes={state.notes} day={day} open={entry} setDay={setDay}/>}
+            {tab==='journal'&&<Journal full={state.prefs.full} rewards={rewards} notes={state.notes} day={day} open={entry} setDay={setDay}/>}
             {tab==='insights'&&<Insights {...context} open={show}/>}
           </main>}
         </GlassTabBarPanel>)}

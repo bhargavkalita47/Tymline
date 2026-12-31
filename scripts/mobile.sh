@@ -3,7 +3,7 @@
 set -euo pipefail
 : "${TYMLINE_STORE:?Path to Tymline-mobile.p12}" "${TYMLINE_PASS_FILE:?Path to the private signing password file}"
 VERSION_CODE=$(cat android/version-code)
-VERSION_NAME=0.5.8
+VERSION_NAME=0.5.9
 export VERSION_CODE VERSION_NAME
 [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]]
 export TYMLINE_MOBILE=1

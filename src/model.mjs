@@ -154,7 +154,10 @@ export function journalStats(notes,today){
 }
 export const blank = (kind='text',text='')=>({id:uid(),kind,text,checked:false})
 export const hasText = n=>!!(n.title.trim()||n.blocks.some(b=>b.text.trim()))
-export const emptyNote = day=>({id:uid(),day,title:'',blocks:[blank()],updated:Date.now()})
+export function emptyNote(day){
+  const created=Date.now()
+  return {id:uid(),day,title:'',blocks:[blank()],created,updated:created}
+}
 
 // Choose a free interval near the start of the workday for the initial form value.
 export function openSlot(tasks,len=30){

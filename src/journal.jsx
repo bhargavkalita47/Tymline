@@ -1,3 +1,4 @@
+import {journalGroups,stamp} from './journal-time.mjs'
 import {Card,Finish,Checkbox,Button} from './components/liquid-glass/finish'
 import {GlassSearch} from './components/liquid-glass/glass-search'
 import {useOutside,Confirm} from './controls.jsx'
@@ -21,7 +22,7 @@ function Block({block:b,change,keyboard,focus,menu}){
       value={b.text} onFocus={focus} onKeyDown={keyboard} onChange={e=>change({text:e.target.value})}/>}
   </div>
 }
-export function Editor({base,update,close,remove,persisted}){
+export function Editor({full,base,update,close,remove,persisted}){
   const [note,set]=useState(base),[active,select]=useState(0),[menu,toggle]=useState(false)
   const [showTitle,revealTitle]=useState(!hasText(base)||!!base.title.trim())
   const [confirm,ask]=useState(false)
@@ -102,7 +103,7 @@ export function Editor({base,update,close,remove,persisted}){
       <button className="round" aria-label="Delete entry" onClick={()=>ask(!confirm)} data-glass-host=""><Finish/><Trash2 size={18}/></button>
     </header>
     {confirm&&<Confirm label="Slide to delete entry" cancel={()=>ask(false)} action={()=>remove(note)}/>}
-    <DateInput day={note.day} setDay={day=>patch({day})}><CalendarDays size={16}/>{pretty(note.day)}<ChevronDown size={16}/></DateInput>
+    <div className="row" style={{flexWrap:"wrap",gap:10}}><DateInput day={note.day} setDay={day=>patch({day})}><CalendarDays size={16}/>{pretty(note.day)}<ChevronDown size={16}/></DateInput><small>{stamp(note,full)}</small></div>
     {showTitle?<input autoFocus={!note.title} className="note-title" aria-label="Entry title" placeholder="Title" value={note.title} onChange={e=>patch({title:e.target.value})} onKeyDown={e=>{if(e.key==='Enter')document.getElementById('block-'+blocks[0].id)?.focus()}}/>:<button className="add-title" onClick={()=>revealTitle(true)}>+ Title</button>}
     <div className="page-blocks">
       {blocks.map((b,i)=><Block key={b.id} block={b} change={p=>change(i,p)} keyboard={e=>keyboard(e,i)}
@@ -125,23 +126,24 @@ export function Editor({base,update,close,remove,persisted}){
   </div>
 }
 
-export function Journal({rewards,notes,day,open,setDay}){
-  const filtered=[...notes].sort((a,b)=>b.day.localeCompare(a.day)||b.updated-a.updated)
-  const results=filtered.map(n=>{
+export function Journal({full,rewards,notes,day,open,setDay}){
+  const groups=journalGroups(notes,day)
+  const results=groups.flatMap(([,entries])=>entries).map(n=>{
     const body=n.blocks.map(b=>b.text.trim()).filter(Boolean).join(' ')
-    return {value:n.id,label:n.title.trim()||body,description:pretty(n.day),keywords:[body]}
+    return {value:n.id,label:n.title.trim()||body,description:[pretty(n.day),stamp(n,full)].filter(Boolean).join(' · '),keywords:[body]}
   })
-  const selected=filtered.filter(n=>n.day===day),other=filtered.filter(n=>n.day!==day)
   const preview=n=><Card className="note-card" key={n.id}><button onClick={() =>{setDay(n.day);open(n)}}>
-    {n.day!==day&&<small>{pretty(n.day,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</small>}
+    {stamp(n,full)&&<small>{stamp(n,full)}</small>}
     {n.title.trim()&&<h3>{n.title}</h3>}<p>{n.blocks.map(b=>b.text).filter(Boolean).join(' · ')}</p></button></Card>
   return <div className="journal">
     <div className="journal-score">{rewards.points} points · {rewards.streak} day streak</div>
     <GlassSearch className="journal-search" label="Search entries" placeholder="Search entries" surface="hybrid"
       layers={[{value:'entries',label:'Journal',icon:<BookOpen/>,items:results}]}
       onAction={item=>{const n=notes.find(n=>n.id===item.value);if(n){setDay(n.day);open(n)}}}/>
-    {!selected.length&&<button className="write-entry" data-glass-host="" onClick={()=>open(emptyNote(day))}><Finish/><NotebookPen size={19}/>New entry</button>}
-    <div className="entries">{selected.map(preview)}</div>
-    {!!other.length&&<><h2>Other dates</h2><div className="entries">{other.map(preview)}</div></>}
+    {(!groups.length||groups[0][0]!==day)&&<button className="write-entry" data-glass-host="" onClick={()=>open(emptyNote(day))}><Finish/><NotebookPen size={19}/>New entry</button>}
+    {groups.map(([date,entries])=><section key={date} className="entry-group">
+      <h2 style={{fontSize:18,margin:'22px 0 12px'}}>{pretty(date,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</h2>
+      <div className="entries">{entries.map(preview)}</div>
+    </section>)}
   </div>
 }
