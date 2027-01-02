@@ -1,0 +1,3 @@
+<!-- Center the 108dp mark in Android 12's 288dp splash icon area. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:inset="90dp" android:drawable="@drawable/launch_rings"/>

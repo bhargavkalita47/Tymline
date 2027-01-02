@@ -1,3 +1,4 @@
 @import "tailwindcss" source(none);
-@source "./components/liquid-glass";
 @custom-variant dark (&:where(.dark,.dark *));
+@source "./components/liquid-glass";
+@source "./*.jsx";

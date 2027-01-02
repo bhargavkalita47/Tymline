@@ -7,3 +7,20 @@ Keep the original Tymline-mobile.p12 and its password outside the repository. Po
 The app writes planner data to app-private preferences and WebView storage. Keep the planner/current preference, tymline.v1 local storage key and https://tymline.invalid/ origin stable. Migrate saved state and backup formats explicitly before changing the schema. Export backups in Settings before testing upgrades. JSON files include private journal text. Store them privately. Restore requires confirmation and replaces the current state.
 
 For device QA install a release, create a task and a journal entry, log sleep, change settings and export. Update with adb install -r using a higher signed build, then verify data, haptics, offline startup and restore on the device. Never uninstall or clear storage as an update step.
+
+## Private journal entries (0.5.34)
+
+Tap the open padlock after writing, confirm and authenticate. On Android 11+
+the system prompt accepts strong biometrics or device credentials. Earlier
+versions use device credentials. Each open needs verification. Leaving the
+editor drops the session key. The closed padlock offers permanent removal.
+
+Backups retain the encrypted envelope and visible dates, times and IDs.
+The Android Keystore key does not transfer. Remove locks before migrating
+and keep the resulting readable backup private. Earlier backups and external
+copies are unaffected. Removing the screen lock or clearing app data risks
+permanent loss. Existing locked entries block destructive backup restores.
+
+Device QA should cover cancellation, screen off, recent apps, PIN fallback,
+editing beyond 30 seconds, restart, multiple private entries, and same-install
+backup. tests/ui_private.py simulates the bridge only.

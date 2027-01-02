@@ -1,32 +1,59 @@
+import {useBatches} from './batches'
+import {Pane,ChoiceCard} from './pieces'
+import {Grip} from './block-drag'
+import {journalGroups,stamp} from './journal-time.mjs'
+import {Card,Finish,Checkbox,Button} from './components/liquid-glass/finish'
 import {GlassSearch} from './components/liquid-glass/glass-search'
-import {GlassLayer} from './components/liquid-glass/glass-layer'
 import {useOutside,Confirm} from './controls.jsx'
-import {useState,useLayoutEffect,useRef} from 'react'
-import {ChevronLeft,ChevronDown,Check,Trash2,ArrowUp,ArrowDown,Type,Heading2,Quote,List,SquareCheckBig,Plus,NotebookPen,Search,Minus,CalendarDays,Copy,Ellipsis,BookOpen} from 'lucide-react'
+import {useMemo,useState,useLayoutEffect,useRef} from 'react'
+import {LockKeyhole,LockKeyholeOpen,ChevronLeft,ChevronDown,Check,Trash2,ArrowUp,ArrowDown,Type,Heading2,Quote,List,SquareCheckBig,Plus,NotebookPen,Search,Minus,CalendarDays,Copy,BookOpen} from 'lucide-react'
 import {blank,hasText,emptyNote,pretty,uid} from './model.mjs'
 import {DateInput} from './planner.jsx'
 
 const formats={text:[Type,'Text'],heading:[Heading2,'Heading'],bullet:[List,'Bullet list'],todo:[SquareCheckBig,'To-do'],quote:[Quote,'Quote'],divider:[Minus,'Divider']}
 const placeholder={heading:'Heading',text:'Start writing…',bullet:'List item',todo:'To-do',quote:'Quote'}
-function Block({block:b,change,keyboard,focus,menu}){
+function Block({block:b,change,keyboard,focus,menu,begin,reorder}){
   const ref=useRef()
   useLayoutEffect(()=>{
     if(ref.current){ref.current.style.height='0px';ref.current.style.height=ref.current.scrollHeight+'px'}
   },[b.text,b.kind])
   return <div className={'block '+b.kind+(b.checked&&b.kind==='todo'?' checked':'')}>
-    <button type="button" className="more" aria-label="Block options" onClick={menu}><Ellipsis size={17}/></button>
-    {b.kind==='todo'&&<button className="todo-check" aria-pressed={b.checked} aria-label="Toggle to-do" onClick={()=>change({checked:!b.checked})}>{b.checked&&<Check size={14}/>}</button>}
+    <Grip {...{menu,begin,reorder}}/>
+    {b.kind==='todo'&&<div className="complete-task"><Checkbox label="Toggle to-do" theme="dark" checked={!!b.checked} onChange={checked=>change({checked})}/></div>}
     {b.kind==='bullet'&&<b>•</b>}
     {b.kind==='divider'?<hr/>:<textarea ref={ref} rows={1} id={'block-'+b.id} aria-label={formats[b.kind][1]+' block'} placeholder={placeholder[b.kind]}
       value={b.text} onFocus={focus} onKeyDown={keyboard} onChange={e=>change({text:e.target.value})}/>}
   </div>
 }
-export function Editor({base,update,close,remove,persisted}){
+export function Editor({full,base,update,close,remove,privateNote,lock,persisted}){
   const [note,set]=useState(base),[active,select]=useState(0),[menu,toggle]=useState(false)
   const [showTitle,revealTitle]=useState(!hasText(base)||!!base.title.trim())
+  const [locking,showLock]=useState(false)
   const [confirm,ask]=useState(false)
+  const [removed,remember]=useState(null)
+  function drop(from,to){
+    const next=[...blocks]
+    next.splice(to,0,...next.splice(from,1))
+    select(to)
+    toggle(false)
+    patch({blocks:next})
+  }
+  function deleteBlock(){
+    const next=blocks.filter((_,i)=>i!==active)
+    if(!next.length)next.push(blank())
+    remember({block:blocks[active],at:active,placeholder:blocks.length===1?next[0].id:null})
+    toggle(false)
+    select(Math.max(0,active-1))
+    patch({blocks:next})
+  }
+  function undoDelete(){
+    const next=blocks.filter(b=>b.id!==removed.placeholder||b.text||b.kind!=='text')
+    next.splice(removed.at,0,removed.block)
+    commit(next,removed.at)
+    remember(null)
+  }
   const pending=useRef(null)
-  useOutside(menu,'.block-menu,.more',()=>toggle(false))
+  useOutside(menu,'.planner-pane,.more',()=>toggle(false))
   useOutside(confirm,'.confirm,[aria-label="Delete entry"]',()=>ask(false))
   const blocks=note.blocks
   function patch(p){
@@ -70,13 +97,17 @@ export function Editor({base,update,close,remove,persisted}){
     }
   }
   function move(delta){
-    const next=[...blocks]
-    next.splice(active+delta,0,...next.splice(active,1))
-    commit(next,active+delta)
+    drop(active,active+delta)
   }
   function keyboard(e,i){
     if(e.nativeEvent.isComposing)return
     const b=blocks[i]
+    if(e.altKey&&['ArrowUp','ArrowDown'].includes(e.key)){
+      e.preventDefault()
+      const to=i+(e.key==='ArrowUp'?-1:1)
+      if(to>=0&&to<blocks.length)drop(i,to)
+      return
+    }
     if(e.key==='Enter'&&!e.shiftKey){
       e.preventDefault()
       if(!b.text&&b.kind!=='text')return format('text')
@@ -95,53 +126,81 @@ export function Editor({base,update,close,remove,persisted}){
       }
     }else if(e.key==='Escape'&&menu){e.stopPropagation();toggle(false)}
   }
-  return <div className="editor">
+  return <div className="editor" data-glass-skip={menu?"":undefined}>
     <header className="section-title">
       <button onClick={close}><ChevronLeft size={20}/>Journal</button>
-      <small>{!persisted?'Storage unavailable':hasText(note)?'Saved on device':'Draft'}</small>
-      <button className="round" aria-label="Delete entry" onClick={()=>ask(!confirm)} data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/><Trash2 size={18}/></button>
+      <small>{!persisted?'Storage unavailable':hasText(note)?'Saved':hasText(base)?'Original kept':'Draft'}</small>
+      {window.JournalLock&&<button className="round" disabled={!hasText(note)||!persisted} aria-label={privateNote?'Remove lock':'Lock entry'} onClick={()=>{ask(false);showLock(!locking)}} data-glass-host=""><Finish/>{privateNote?<LockKeyhole size={18} style={{color:'var(--accent)'}}/>:<LockKeyholeOpen size={18}/>}</button>}
+      <button className="round" aria-label="Delete entry" onClick={()=>{showLock(false);ask(!confirm)}} data-glass-host=""><Finish/><Trash2 size={18}/></button>
     </header>
+    {locking&&<div className="lock-choice">
+      <p>{privateNote?'Anyone using Tymline will be able to read this entry.':'Only this installation can open locked entries. Uninstalling Tymline, clearing its data or removing your screen lock can make them unreadable, even in backups.'}</p>
+      <div className="row"><button onClick={()=>showLock(false)}>Cancel</button>
+      <Button material="tinted" disabled={!hasText(note)} onClick={()=>{showLock(false);lock(note)}}>{privateNote?'Remove lock':'Lock entry'}</Button></div>
+    </div>}
     {confirm&&<Confirm label="Slide to delete entry" cancel={()=>ask(false)} action={()=>remove(note)}/>}
-    <DateInput day={note.day} setDay={day=>patch({day})}><CalendarDays size={16}/>{pretty(note.day)}<ChevronDown size={16}/></DateInput>
+    <div className="row" style={{flexWrap:"wrap",gap:10}}><DateInput day={note.day} setDay={day=>patch({day})}><CalendarDays size={16}/>{pretty(note.day)}<ChevronDown size={16}/></DateInput><small>{stamp(note,full)}</small></div>
     {showTitle?<input autoFocus={!note.title} className="note-title" aria-label="Entry title" placeholder="Title" value={note.title} onChange={e=>patch({title:e.target.value})} onKeyDown={e=>{if(e.key==='Enter')document.getElementById('block-'+blocks[0].id)?.focus()}}/>:<button className="add-title" onClick={()=>revealTitle(true)}>+ Title</button>}
     <div className="page-blocks">
-      {blocks.map((b,i)=><Block key={b.id} block={b} change={p=>change(i,p)} keyboard={e=>keyboard(e,i)}
+      {blocks.map((b,i)=><Block key={b.id} block={b} begin={()=>{select(i);toggle(false)}} reorder={to=>drop(i,to)} change={p=>change(i,p)} keyboard={e=>keyboard(e,i)}
         focus={()=>{select(i);if(active!==i)toggle(false)}} menu={()=>{select(i);toggle(active!==i||!menu)}}/>)}
       <button className="add-line" onClick={()=>insert('text','',blocks.length-1)}><Plus size={17}/>Add block</button>
     </div>
-    <div className="journal-tools" data-glass-host=""><GlassLayer surface="hybrid" floating swell={false} flash={0.14}/>
-      {menu&&<div className="block-menu">
-        <div className="section-title"><b>Block {active+1}</b><button onClick={()=>toggle(false)}>Close</button></div>
-        <div className="format-grid">{Object.entries(formats).map(([id,[Icon,name]])=><button key={id} aria-pressed={blocks[active].kind===id} onClick={()=>format(id)}><Icon size={18}/>{name}</button>)}</div>
-        <div className="row"><button disabled={active===0} onClick={()=>move(-1)}><ArrowUp size={17}/>Up</button>
-          <button disabled={active===blocks.length-1} onClick={()=>move(1)}><ArrowDown size={17}/>Down</button>
-          <button aria-label="Duplicate block" onClick={()=>{const next=[...blocks];next.splice(active+1,0,{...blocks[active],id:uid()});commit(next,active+1)}}><Copy size={17}/></button>
-          <button className="danger" aria-label="Delete block" onClick={()=>commit(blocks.filter((_,i)=>active!==i),active-1)}><Trash2 size={17}/></button></div>
-      </div>}
+    {menu&&<Pane title={'Block '+(active+1)} close={()=>toggle(false)}>
+      <div className="block-choices">
+        <ChoiceCard><button onClick={()=>insert('text','',active-1)}><Plus/>Add above</button></ChoiceCard>
+        <ChoiceCard><button onClick={()=>insert()}><Plus/>Add below</button></ChoiceCard>
+        {Object.entries(formats).map(([id,[Icon,name]])=><ChoiceCard key={id}>
+          <button aria-pressed={blocks[active].kind===id} onClick={()=>format(id)}><Icon/>{name}{blocks[active].kind===id&&<Check className="chosen"/>}</button>
+        </ChoiceCard>)}
+        <ChoiceCard><button disabled={active===0} onClick={()=>move(-1)}><ArrowUp/>Up</button></ChoiceCard>
+        <ChoiceCard><button disabled={active===blocks.length-1} onClick={()=>move(1)}><ArrowDown/>Down</button></ChoiceCard>
+        <ChoiceCard><button aria-label="Duplicate block" onClick={()=>{const next=[...blocks];next.splice(active+1,0,{...blocks[active],id:uid()});commit(next,active+1)}}><Copy/>Duplicate</button></ChoiceCard>
+        <ChoiceCard><button className="remove-block" aria-label="Delete block" onClick={deleteBlock}><Trash2/>Delete</button></ChoiceCard>
+      </div>
+    </Pane>}
+    <div className="journal-tools" data-glass-host=""><Finish floating/>
+      {removed&&!menu&&<div className="block-recovery"><span role="status">Block removed</span><button onClick={undoDelete}>Undo</button><button aria-label="Dismiss undo" onClick={()=>remember(null)}>×</button></div>}
       <div className="tool-row"><button aria-label="Insert block" onClick={()=>insert()}><Plus/></button>
         {Object.entries(formats).slice(0,5).map(([id,[Icon,name]])=><button aria-label={name} key={id} aria-pressed={blocks[active].kind===id} onMouseDown={e=>e.preventDefault()} onClick={()=>format(id)}><Icon size={20}/></button>)}
-        <button className="finish" onClick={close}>Done</button></div>
+        <Button material="tinted" className="finish" onClick={close}>Done</Button></div>
     </div>
   </div>
 }
 
-export function Journal({rewards,notes,day,open,setDay}){
-  const filtered=[...notes].sort((a,b)=>b.day.localeCompare(a.day)||b.updated-a.updated)
-  const results=filtered.map(n=>{
+export function Journal({full,rewards,notes,day,open,setDay}){
+  const groups=useMemo(()=>journalGroups(notes,day),[notes,day])
+  const [limit,more]=useBatches(notes.length,day,16)
+  const visible=useMemo(()=>{
+    let left=limit
+    const batch=[]
+    for(const [date,entries] of groups){
+      if(!left)break
+      const page=entries.slice(0,left)
+      batch.push([date,page])
+      left-=page.length
+    }
+    return batch
+  },[limit,groups])
+  const stamps=useMemo(()=>new Map(notes.map(n=>[n,stamp(n,full)])),[notes,full])
+  const results=useMemo(()=>groups.flatMap(([,entries])=>entries).filter(n=>!n.sealed).map(n=>{
     const body=n.blocks.map(b=>b.text.trim()).filter(Boolean).join(' ')
-    return {value:n.id,label:n.title.trim()||body,description:pretty(n.day),keywords:[body]}
-  })
-  const selected=filtered.filter(n=>n.day===day),other=filtered.filter(n=>n.day!==day)
-  const preview=n=><button className="note-card" key={n.id} onClick={() =>{setDay(n.day);open(n)}} data-glass-host=""><GlassLayer surface="hybrid" swell={false} flash={0.14}/>
-    <small>{pretty(n.day,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</small>
-    {n.title.trim()&&<h3>{n.title}</h3>}<p>{n.blocks.map(b=>b.text).filter(Boolean).join(' · ')}</p></button>
+    return {value:n.id,label:n.title.trim()||body,description:[pretty(n.day),stamps.get(n)].filter(Boolean).join(' · '),keywords:[body]}
+  }),[groups,stamps])
+  const preview=n=><Card className="note-card" key={n.id}><button data-entry={n.id} onClick={e=>{setDay(n.day);open(n,e.currentTarget)}}>
+    {stamps.get(n)&&<small>{stamps.get(n)}</small>}
+    {n.sealed?<span className="row"><LockKeyhole size={17}/>Locked entry</span>:<>
+    {n.title.trim()&&<h3>{n.title}</h3>}<p>{n.blocks.map(b=>b.text).filter(Boolean).join(' · ')}</p></>}</button></Card>
   return <div className="journal">
     <div className="journal-score">{rewards.points} points · {rewards.streak} day streak</div>
-    <GlassSearch className="journal-search" label="Search entries" placeholder="Search entries" surface="hybrid"
+    {results.length>0&&<GlassSearch className="journal-search" label="Search entries" placeholder="Search entries" surface="hybrid"
       layers={[{value:'entries',label:'Journal',icon:<BookOpen/>,items:results}]}
-      onAction={item=>{const n=notes.find(n=>n.id===item.value);if(n){setDay(n.day);open(n)}}}/>
-    {selected.length?<h2>Entries</h2>:<button className="write-entry" data-glass-host="" onClick={()=>open(emptyNote(day))}><GlassLayer surface="hybrid" swell={false}/><NotebookPen size={19}/>New entry</button>}
-    <div className="entries">{selected.map(preview)}</div>
-    {!!other.length&&<><h2>Other dates</h2><div className="entries">{other.map(preview)}</div></>}
+      onAction={item=>{const n=notes.find(n=>n.id===item.value);if(n){setDay(n.day);open(n)}}}/> }
+    {(!groups.length||groups[0][0]!==day)&&<button className="write-entry" data-glass-host="" onClick={()=>open(emptyNote(day))}><Finish/><NotebookPen size={19}/>New entry</button>}
+    {visible.map(([date,entries])=><section key={date} className="entry-group">
+      <h2 style={{fontSize:18,margin:'22px 0 12px'}}>{pretty(date,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</h2>
+      <div className="entries">{entries.map(preview)}</div>
+    </section>)}
+    {more}
   </div>
 }

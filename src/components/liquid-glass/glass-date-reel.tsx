@@ -1,5 +1,7 @@
 'use client'
 
+import { pulse } from '../../mobile.mjs'
+
 // GlassDateReel — a date and time picker of wheels that turn through one band across them.
 //
 //        Sep   24   2026    8   55   AM
@@ -40,6 +42,7 @@ export type GlassDateReelMode = 'datetime' | 'date' | 'time'
 type DateInputProps = ComponentProps<typeof DateInput>
 
 export type GlassDateReelProps = {
+  readSelection?: { current: (() => string) | null }
   /** Which reels: date and time (default), the date alone, or the time alone. */
   mode?: GlassDateReelMode
   /** The value, as UI SDK's Date Input takes it: `"2026-12-10T09:00"`, `"2026-12-10"` or `"09:00"`. Pass it to control the picker. */
@@ -133,6 +136,7 @@ type Type = DateInputSegmentData['type']
 type Spec = { type: Type; min: number; count: number; step: number; cyclic: boolean; label: (value: number) => string }
 
 type Reel = {
+  tick?: number
   spec: Spec
   /** Position in entries (fractional while it turns; a cyclic reel's may leave 0…count, its names go round). */
   pos: number
@@ -310,14 +314,18 @@ class Reels {
     const R = radius * row
     const D = depth * R
     const base = Math.round(reel.pos)
+    const rowIndex = this.land(reel, base)
+    const tick = valueAt(reel.spec, rowIndex)
+    if (reel.tick !== undefined && tick !== reel.tick && (reel.motion === 'drag' || reel.commit)) pulse(2)
+    reel.tick = tick
     for (let k = -SIDE; k <= SIDE; k++) {
       const i = base + k
       const slot = mod(i, NODES)
       const off = i - reel.pos
       const theta = off * angle
       const inside = reel.spec.cyclic || (i >= 0 && i < reel.spec.count)
-      const text = inside ? reel.spec.label(valueAt(reel.spec, i)) : ''
       const visible = Math.abs(theta) < Math.PI / 2 - 1e-3
+      const text = inside && visible ? reel.spec.label(valueAt(reel.spec, i)) : ''
       const cos = Math.cos(theta)
       const p = D / (D + R * (1 - cos))
       const transform = visible ? `translate3d(0px, ${(R * Math.sin(theta)).toFixed(2)}px, 0px) scale(${p.toFixed(4)}, ${(p * cos).toFixed(4)})` : 'scale(0)'
@@ -328,12 +336,15 @@ class Reels {
       ] as const) {
         const node = nodes[slot]
         if (!node) continue
+        // Off-band rows keep their text until they rotate back into view.
+        if (!visible && node.style.opacity === '0') continue
         if (reel.shown[slot + (lens ? NODES : 0)] !== text) {
           node.textContent = text
           reel.shown[slot + (lens ? NODES : 0)] = text
         }
         node.style.transform = transform
-        node.style.opacity = lens ? (visible ? '1' : '0') : opacity
+        const alpha = lens ? (visible ? '1' : '0') : opacity
+        if (node.style.opacity !== alpha) node.style.opacity = alpha
       }
     }
   }
@@ -371,6 +382,7 @@ export function GlassDateReel({
   value,
   defaultValue,
   onValueChange,
+  readSelection,
   min,
   max,
   hourCycle,
@@ -398,6 +410,21 @@ export function GlassDateReel({
   const invalidRef = useRef(false)
   const root = useRef<HTMLDivElement>(null)
   const [introState, setIntro] = useState<'wait' | 'play' | 'done'>(intro ? 'wait' : 'done')
+
+  // Set may be pressed during momentum. Read the visible rows atomically
+  // without causing React renders on every drag frame.
+  useLayoutEffect(() => {
+    if (!readSelection) return
+    readSelection.current = () => {
+      const change: Partial<Record<Type, number>> = {}
+      for (const reel of reels.reels.values()) {
+        if (reel.commit || reel.motion === 'drag')
+          change[reel.spec.type] = valueAt(reel.spec, reels.land(reel, reel.pos))
+      }
+      return compose(segmentsRef.current, mode, change)
+    }
+    return () => { readSelection.current = null }
+  }, [mode, reels, readSelection])
 
   reels.commit = (type, v) => {
     const next = compose(segmentsRef.current, mode, { [type]: v })
@@ -534,7 +561,6 @@ function ReelRow({
       // A value past a reel that ends (a year typed outside its wheel) holds the reel at its end.
       const want = reel.spec.cyclic ? index(reel.spec, s.value) : Math.max(0, Math.min(reel.spec.count - 1, index(reel.spec, s.value)))
       const current = reel.spec.cyclic ? mod(reel.target, reel.spec.count) : reel.target
-      // Keep an in-flight user selection when focus or the planner clock rerenders the field.
       if (reel.commit && reel.value === s.value) continue
       reel.value = s.value
       if (want === current) continue
@@ -877,4 +903,3 @@ function reelSegments(reels: Reels): DateInputSegmentData[] {
 }
 
 export default GlassDateReel
-

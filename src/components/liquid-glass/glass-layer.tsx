@@ -1,4 +1,5 @@
 'use client'
+import {glassDpr} from './resolution'
 
 // GlassLayer — turns any positioned element (a button, a link, a pill) into liquid glass.
 // Put it as the FIRST child of the host and mark the host with `data-glass-host`:
@@ -623,6 +624,8 @@ export function GlassLayer({
     const engine = disabled ? null : getGlassEngine()
     if (!canvas || !host || !ctx || !engine) return
 
+    const scrollRoot = document.documentElement.classList.contains('mobile-page') ? document.getElementById('root') : null
+    const dockRoot = scrollRoot && host.closest('.dock') && matchMedia('(max-width: 800px)').matches ? scrollRoot : null
     const clear = material === 'clear'
     let w = 0
     let h = 0
@@ -1199,18 +1202,21 @@ export function GlassLayer({
                   const fill = rgbCss(surface)
                   const recoloured = fill !== page.fill
                   page.fill = fill
-                  const root = (backdrop ? host.closest(backdrop) : null) ?? document.body
+                  const root = dockRoot ?? (backdrop ? host.closest(backdrop) : null) ?? document.body
+                  // drawDom does not clip the root's own overflow. A small strip
+                  // on either side of the dock is usable on subsequent scrolls.
+                  const screenY = dockRoot ? dockRoot.scrollTop : scrollY
                   const r = host.getBoundingClientRect()
                   const lx = r.left + (r.width - w) / 2
                   const ly = r.top + (r.height - h) / 2
                   const target = back.canvas
-                  const key = `${target.width}:${target.height}:${Math.round(lx * 2)}:${Math.round(ly * 2)}:${Math.round(scrollX)}:${Math.round(scrollY)}`
+                  const key = `${target.width}:${target.height}:${Math.round(lx * 2)}:${Math.round(ly * 2)}:${Math.round(scrollX)}:${Math.round(screenY)}`
                   const now = performance.now()
                   if (!page.ctx) page.ctx = page.canvas.getContext('2d')
                   const region = { left: lx - padX, top: ly - padTop, right: lx + w + padX, bottom: ly + h + padBottom }
                   // How far the glass has gone over the page since the picture was taken.
                   const dx = lx - page.lx + scrollX - page.sx
-                  const dy = ly - page.ly + scrollY - page.sy
+                  const dy = ly - page.ly + screenY - page.sy
                   // Scrolling with the page, the glass keeps the same page behind it: the picture it has
                   // is still right. Not when something in it moves by itself, or is pinned to the
                   // viewport (a sticky header) and is in what the glass reads: in the page as it is
@@ -1223,7 +1229,7 @@ export function GlassLayer({
                     return b.width > 0 && b.height > 0 && b.right > region.left && b.left < region.right && b.bottom > region.top && b.top < region.bottom
                   })
                   const still =
-                    scrollX === page.sx && scrollY === page.sy
+                    scrollX === page.sx && screenY === page.sy
                       ? touching.every((el) => page.painted.includes(el))
                       : page.rigid && !touching.length && !page.pins.some((b) => b.right > dx - padX && b.left < dx + w + padX && b.bottom > dy - padTop && b.top < dy + h + padBottom)
                   const rides = !live && still && page.size === `${target.width}:${target.height}` && Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05
@@ -1273,9 +1279,9 @@ export function GlassLayer({
                     page.lx = lx
                     page.ly = ly
                     page.sx = scrollX
-                    page.sy = scrollY
+                    page.sy = screenY
                     const rx = live ? 0 : roomX
-                    const ry = live ? 0 : roomY
+                    const ry = live ? 0 : dockRoot ? 220 : roomY
                     const ex = Math.round(rx * at.a)
                     const ey = Math.round(ry * at.d)
                     page.ex = ex
@@ -1471,9 +1477,12 @@ export function GlassLayer({
       // One call can carry several changes, oldest first: the last one is where the glass is now.
       const entry = entries[entries.length - 1]
       view.visible = entry.isIntersecting
+      if (!view.visible) return
+      if (ready && ridesRoot && !view.dirty && !view.repaint && !page.stale &&
+          Math.abs(entry.boundingClientRect.width-w)<1 && Math.abs(entry.boundingClientRect.height-h)<1) return
       // Glass this large has its frost worked out beforehand (FROST_PASS in the engine): it says so before it is first drawn.
       const { width, height } = entry.boundingClientRect
-      if (clear && view.parts && !view.parts.includes('pass') && width * height * Math.min(window.devicePixelRatio || 1, 2) ** 2 >= 120_000) engine.prepare((view.parts = [...view.parts, 'pass']))
+      if (clear && view.parts && !view.parts.includes('pass') && width * height * glassDpr() ** 2 >= 120_000) engine.prepare((view.parts = [...view.parts, 'pass']))
       dirty()
     })
     io.observe(host)
@@ -1496,8 +1505,24 @@ export function GlassLayer({
     // scrolls under the glass is read as the page behind still glass is, and one that scrolls
     // elsewhere on the page is nothing to the glass: it draws nothing. (What the rim mirrors of a
     // box that scrolls beside it is the engine's to take again: see `around` on GlassView.)
+    // The Android page scrolls #root. In-flow glass and its background travel
+    // together. Fixed overlays and nested scrollers still need live snapshots.
+    const mobileRoot = scrollRoot
+    const ridesRoot = mobileRoot && !live && !!host.closest('main') && (!host.closest('.calendar-box,.dial-area') || matchMedia('(max-width: 800px)').matches) &&
+      !host.closest('.dock,.fab,.filter-menu,.journal-tools,[role="dialog"],[data-glass-popup]')
     const onScroll = (e: Event) => {
+      if (!view.visible) return // IntersectionObserver refreshes it on entry.
       const box = e.target instanceof Element ? e.target : null
+      if (box === mobileRoot && box) {
+        if (ridesRoot) return
+        if (dockRoot) {
+          page.scrolled = true
+          view.repaint = true
+          engine.wake()
+          return
+        }
+      }
+      if (box?.classList.contains('date-strip') && !host.closest('.date-window')) return
       if (!box) page.scrolled = true
       else if (box.contains(host)) page.stale = true
       else {
@@ -1508,6 +1533,24 @@ export function GlassLayer({
       view.repaint = true
       engine.wake()
     }
+    // The dock is fixed, so its own size need not change when the plan
+    // changes. Invalidate the strip on content/selection changes, excluding
+    // the dock's own animation writes and engine metadata.
+    const changes = dockRoot ? new MutationObserver(records => {
+      // No layout reads inside the mutation callback. In particular the
+      // 91 date buttons update above the dock and are not its backdrop.
+      for (const {target} of records) {
+        const node = target instanceof Element ? target : target.parentElement
+        if (!node || node.closest('.dock,.fab,.date-strip,#launch')) continue
+        page.stale = true
+        if (view.visible) { view.repaint = true; engine.wake() }
+        break
+      }
+    }) : null
+    if (changes && dockRoot) changes.observe(dockRoot, {
+      subtree:true, childList:true, characterData:true, attributes:true,
+      attributeFilter:['class','hidden','aria-checked','aria-pressed','open']
+    })
     if (clear) addEventListener('scroll', onScroll, { passive: true, capture: true })
     // What this glass needs of the shader (see `parts` on GlassView).
     const parts: GlassPart[] = []
@@ -1544,6 +1587,7 @@ export function GlassLayer({
       ro.disconnect()
       host.removeEventListener('glass-measure', dirty)
       mo.disconnect()
+      changes?.disconnect()
       removeEventListener('scroll', onScroll, { capture: true })
       target.removeEventListener('pointerdown', onDown)
       target.removeEventListener('pointerup', onUp)

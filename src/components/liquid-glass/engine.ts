@@ -1,3 +1,4 @@
+import {glassDpr} from './resolution'
 // Liquid Glass engine — one shared WebGL2 context that draws every glass surface on the
 // page and copies each result into the surface's own 2D <canvas>, so a page full of
 // glass never hits the browser's WebGL context limit.
@@ -432,6 +433,7 @@ export type GlassEngine = {
 /** Damped spring. `omega` = speed (rad/s), `zeta` = damping ratio (< 1 bounces). Returns true while moving. */
 export type Spring = { x: number; v: number }
 export function stepSpring(s: Spring, target: number, { omega, zeta }: { omega: number; zeta: number }, dt: number) {
+  if (s.x === target && s.v === 0) return false
   const d = s.x - target
   if (zeta > 0.9995) {
     const b = s.v + omega * d
@@ -493,6 +495,8 @@ export function stepSpring(s: Spring, target: number, { omega, zeta }: { omega: 
  * so black stays black and white stays white). These are
  * the values for wider controls; GLOW_SMALL, below, holds the same set for small ones.
  */
+// Scale both local and neighbouring press highlights, leaving idle optics intact.
+const pressGlow = (value=0) => Math.min(1.1, Math.max(0,value)*0.26)
 export const GLOW = {
   /** One press, at the centre of the light. Presses that land before the last has faded add up, to `stack` presses at most. */
   amount: 3.55,
@@ -599,7 +603,7 @@ export const GLOW_SMALL: typeof GLOW = { ...GLOW, reach: 0.7, spread: 0.7, riseS
 export const GLOW_BRIEF = { hold: 0.05, riseSpeed: 90, fadeSpeed: 11, spreadSpeed: 10 }
 
 /** The light on a morphing control (Popover): GLOW's, staying longer and adding up a little further. */
-export const MORPH_GLOW: typeof GLOW = { ...GLOW, stack: 3.5, hold: 0.5 }
+export const MORPH_GLOW: typeof GLOW = { ...GLOW, stack: 1.25, hold: 0.18 }
 export const MORPH_GLOW_SMALL: typeof GLOW = { ...GLOW_SMALL, stack: MORPH_GLOW.stack, hold: MORPH_GLOW.hold }
 
 /**
@@ -617,8 +621,8 @@ export const MORPH_GLOW_SMALL: typeof GLOW = { ...GLOW_SMALL, stack: MORPH_GLOW.
 export const LIGHT = {
   on: true,
   /** How white the glass is under the pointer at full light (0–1): on a light page, and on a dark one. */
-  strength: 0.3,
-  strengthDark: 0.16,
+  strength: 0.105,
+  strengthDark: 0.056,
   /** How much of the full light a press brings. */
   press: 1,
   /** The light's radius: `size ×` the glass's longer side, between `sizeMin` and `sizeMax` px. */
@@ -3233,12 +3237,32 @@ function createEngine(): GlassEngine | null {
   let loose = false
   /** What its canvas shows is another picture from here on (`shows`). */
   const changed = (v: GlassView) => void ((v.canvas as GlassCanvas).shows = {})
+  // Exact, text-free finishes for resting list cards only. These two
+  // materials have a uniform background, no reflection and no child pixels.
+  // Keep at most four small raster images, independent of the list length.
+  const cardFrames = new Map<string, HTMLCanvasElement>()
+  const pendingCard = new WeakMap<GlassView, string>()
   const copyOut = () => {
     for (const { v, x, y, w, h, only } of placed) {
       delete (v.canvas as GlassCanvas).settle
       changed(v)
       v.ctx.clearRect(0, 0, w, h)
       for (const o of only) v.ctx.drawImage(glCanvas, x + o.x, glCanvas.height - y - h + o.y, o.w, o.h, o.x, o.y, o.w, o.h)
+      const key = pendingCard.get(v)
+      if (key) {
+        pendingCard.delete(v)
+        if (!cardFrames.has(key)) {
+          const image = document.createElement('canvas')
+          image.width = w
+          image.height = h
+          const ctx = image.getContext('2d')
+          if (ctx) {
+            ctx.drawImage(v.canvas,0,0)
+            if (cardFrames.size >= 4) cardFrames.delete(cardFrames.keys().next().value!)
+            cardFrames.set(key,image)
+          }
+        }
+      }
     }
     placed.length = 0
     sheet.x = sheet.y = sheet.row = 0
@@ -3617,6 +3641,9 @@ function createEngine(): GlassEngine | null {
   const stepPull = (v: GlassView, dt: number, still: boolean) => {
     const p = pulls.get(v)
     if (!p && v.grow === undefined) return false
+    // Resting views have no transform to write. Always process the final settling frame.
+    if (p && !p.by && !p.moved && !p.scaled && (v.grow ?? 1) === 1 &&
+        !p.x.x && !p.y.x && !p.x.v && !p.y.v && !p.driftX && !p.driftY) return false
     const host = hostOf(v)
     if (!host) return false
     const s = p ?? pulledOf(v)
@@ -3801,7 +3828,7 @@ function createEngine(): GlassEngine | null {
     out.push(shapeB.deep * b.g * to, shapeB.reach * b.g * to, shapeB.soft * b.g * to, mine > 0 ? mirrorOf(m) / mine : 0)
     // Its light of a press, where it is on screen.
     const glow = m.glow ?? flashOf(b.v)
-    if (glow) out.push((b.sx + glow.x * b.g - a.sx) * to, (b.sy + glow.y * b.g - a.sy) * to, glow.r * b.g * to, Math.max(0, glow.amount))
+    if (glow) out.push((b.sx + glow.x * b.g - a.sx) * to, (b.sy + glow.y * b.g - a.sy) * to, glow.r * b.g * to, pressGlow(glow.amount))
     else out.push(0, 0, 1, 0)
     const lit = lights.get(b.v)
     const light = lit ? shineOf(lit, m) : null
@@ -3859,7 +3886,7 @@ function createEngine(): GlassEngine | null {
       // (One that waits for its first drawing waits for a program that has this too.)
       const e = found.length ? early.get(a.v) : undefined
       if (e) {
-        e.need = needOf(a.m, true, passOf(a.m, Math.min(window.devicePixelRatio || 1, 2)) > 0)
+        e.need = needOf(a.m, true, passOf(a.m, glassDpr()) > 0)
         if (!awaited(e.need) && start(e.need)) gl.flush()
       }
       const values: number[] = []
@@ -4098,7 +4125,7 @@ function createEngine(): GlassEngine | null {
       hurried = v.dirty = true
       return wake()
     }
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const dpr = glassDpr()
     if (released.has(v) && waitsOn(v, needOf(m, v.button === true && !!nears.get(v)?.length, passOf(m, dpr) > 0))) return
     // The canvas's box is written only when it changes.
     const box = `${m.left}|${m.top}|${m.width}|${m.height}`
@@ -4422,8 +4449,8 @@ function createEngine(): GlassEngine | null {
     set('uLightDir', Math.cos(aim), Math.sin(aim))
     set('uLightMix', lightMix)
     const glow = m.glow ?? flashOf(v)
-    set('uGlow', (glow?.x ?? 0) / unit, (glow?.y ?? 0) / unit, (glow?.r ?? 0) / unit, Math.max(0, glow?.amount ?? 0))
-    set('uGlowHalo', glow?.halo ? (glow.halo.around === 'blob' && blob ? 2 : 1) : 0, clamp(glow?.halo?.amount ?? 0))
+    set('uGlow', (glow?.x ?? 0) / unit, (glow?.y ?? 0) / unit, (glow?.r ?? 0) / unit, pressGlow(glow?.amount))
+    set('uGlowHalo', glow?.halo ? (glow.halo.around === 'blob' && blob ? 2 : 1) : 0, clamp((glow?.halo?.amount ?? 0)*0.3))
     set('uGlowBlob', clamp(glow?.blob ?? 1))
     // Pointer light: what the pointer is doing to this glass is worked out here, where the
     // glass's place on screen is fresh; the light itself is advanced once a frame (stepLight).
@@ -4482,6 +4509,28 @@ function createEngine(): GlassEngine | null {
     on.still = !layers && m.face && m.face.bezel > 0 && (m.face.share ?? 1) >= 1 && !((r?.tab?.lift ?? 0) > 0) && steady(on.sent) ? on.still + 1 : 0
     on.sent = sent.slice()
     on.clear = false
+    let cardKey: string | undefined
+    if (v.button === false && !f && !glow && !light && !count && !fronted && !m.face &&
+        devW*devH <= 256000 && document.documentElement.classList.contains('dark')) {
+      const host = v.canvas.parentElement
+      const row = host?.classList.contains('task-card') && host.parentElement?.childElementCount === 1
+      if (row || host?.classList.contains('note-card')) {
+        // Include all shader inputs. A swipe, flash, other size or new tone
+        // must bypass the saved image. No labels or check marks are cached.
+        cardKey = [devW,devH,...sent].join(',')
+        const image = cardFrames.get(cardKey)
+        if (image) {
+          v.ctx.clearRect(0,0,devW,devH)
+          v.ctx.drawImage(image,0,0)
+          // The cache bypassed an upload. If a later press needs live
+          // pixels, force its first real texture to be populated.
+          if (p && layers) { p.w = p.h = 0; p.held = null }
+          changed(v)
+          v.drawn?.()
+          return
+        }
+      }
+    }
     const at = place(devW, devH)
     // What lies beneath, what rides on top and what surrounds the glass: the pictures taken on
     // this frame are uploaded, the others are the ones this view already has.
@@ -4593,6 +4642,7 @@ function createEngine(): GlassEngine | null {
     }
     gl.disable(gl.SCISSOR_TEST)
     into.warm = true
+    if (cardKey) pendingCard.set(v,cardKey)
     placed.push({ v, ...at, w: devW, h: devH, only })
     ;(v.canvas as GlassCanvas).settle = copyOut
     v.drawn?.()
@@ -4663,7 +4713,7 @@ function createEngine(): GlassEngine | null {
     released.clear()
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60
     last = now
-    const still = reduced.matches
+    const still = (reduced.matches || document.documentElement.classList.contains('quiet'))
     const target = pointer.active && !still ? 1 : 0
     const before = pointer.mix
     pointer.mix += (target - pointer.mix) * Math.min(1, dt * 6)
@@ -4696,6 +4746,11 @@ function createEngine(): GlassEngine | null {
         if (v.visible) waiting = true
         continue
       }
+      // A parked screen retains its last composed pixels. Skip the
+      // entire simulation for inactive layers, but let in-flight presses,
+      // pulls, droplets and glows settle and unplug their driver.
+      if (!v.visible && v.grow === 1 && !v.held && !(lights.get(v)?.glow.x) && !flashes.has(v) &&
+          !shownButtons.has(v) && !turning.has(v) && !v.canvas.isConnected) continue
       const stepped = v.step(dt, still)
       // After the view's own springs: its `grow` is this frame's.
       const pulled = stepPull(v, dt, still)
@@ -4793,6 +4848,7 @@ function createEngine(): GlassEngine | null {
     if (!raf && !dead) raf = requestAnimationFrame(frame)
   }
   const invalidateAll = () => {
+    cardFrames.clear()
     for (const v of views) v.dirty = true
     wake()
   }
@@ -4871,7 +4927,7 @@ function createEngine(): GlassEngine | null {
   window.addEventListener(
     'pointerdown',
     (e) => {
-      if (!PULL.on || e.button !== 0 || reduced.matches || !(e.target instanceof Node) || HANDED_ON.has(e)) return
+      if (!PULL.on || e.button !== 0 || (reduced.matches || document.documentElement.classList.contains('quiet')) || !(e.target instanceof Node) || HANDED_ON.has(e)) return
       let held: GlassView | null = null
       let heldHost: HTMLElement | null = null
       for (const v of views) {

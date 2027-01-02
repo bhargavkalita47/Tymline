@@ -28,3 +28,16 @@ test('start handle preserves end and drag preserves length',()=>{
   assert.equal(deltaAngle(1438,3),5)
   assert.equal(deltaAngle(3,1438),-5)
 })
+import {visibleLayout,changeRings} from '../src/dial.mjs'
+test('rings maintain optical spacing, block the last deselection and recover old empty filters',()=>{
+ for(let mask=0;mask<8;mask++){
+  const hidden=[0,1,2].filter(i=>mask&(1<<i))
+  const layout=visibleLayout(hidden)
+  const n=layout.length
+  assert.equal(layout[0].r+layout[0].width/2,[0,145,150,152][n])
+  assert.equal(layout.at(-1).r-layout[0].width/2,[0,113,102,98][n])
+  for(const v of layout)assert.ok(v.width<=32&&v.width>=16)
+  for(const id of [0,1,2])assert.ok(changeRings(hidden,id).length<=2)
+ }
+ assert.deepEqual(visibleLayout([0,1,2]).map(v=>v.id),[1])
+})

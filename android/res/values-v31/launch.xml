@@ -1,0 +1,6 @@
+<resources>
+  <style name="TymlineTheme" parent="TymlineBase">
+    <item name="android:windowSplashScreenBackground">@color/startBackground</item>
+    <item name="android:windowSplashScreenAnimatedIcon">@drawable/launch_system</item>
+  </style>
+</resources>

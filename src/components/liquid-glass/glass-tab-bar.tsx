@@ -1,4 +1,5 @@
 'use client'
+import {glassDpr} from './resolution'
 
 // GlassTabBar — a floating tab bar: a capsule of glass with the main sections of an
 // app on it, an icon over a word each.
@@ -24,8 +25,7 @@
 // shader); the bar's glass, its light, rim and shadow, is this kit's.
 //
 // Two glasses: the bar is a GlassLayer, a surface that holds still but for that stretch, and the
-// lens a view of its own over it. It bends two pictures, each its own way: the page with the bar as
-// it was drawn on that very frame, and the tabs in the selected colour. Both are moved on the engine's frame.
+// lens a view over it. The live tabs are stacked above both glass layers to keep icons and labels visible during a drag.
 //
 // The lens has two glasses, `lens`: `frosted`, lit from above to go with a frosted bar, with a fine
 // line and a soft shadow round it, and `liquid`, the kit's own clear glass with its bright rim.
@@ -42,7 +42,6 @@ import { useEffect, useRef, type ComponentProps, type CSSProperties, type ReactN
 import { drawAround, drawDom } from './dom-snapshot'
 import { getGlassEngine, rgbCss, settled, surfaceColorOf, type GlassView, type Rgb } from './engine'
 import { GlassLayer, stretchGlass, type GlassOptics } from './glass-layer'
-import { paintOptions } from './glass-lens'
 import { DEFAULT_SURFACE, faceOf, useGlassSurface, type GlassSurface } from './glass-surface'
 import { TAB_BAR, createTabBarMotion, type TabBarFrame, type TabBarSize } from './glass-tab-bar-motion'
 
@@ -128,13 +127,12 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
     let stopDriving: (() => void) | null = null
     let lost = false
 
-    // What the lens shows: the page behind the bar and the tabs, each pictured once a press.
+    // Keep the one live set of icons and labels above the glass canvas.
+    // WebView can drop a second, rasterized copy during a drag.
     const page = { canvas: document.createElement('canvas'), stale: true }
-    /** (`shown`: they have been handed to the engine since they were taken.) */
-    const labels = { canvas: document.createElement('canvas'), stale: true, shown: false }
     let surface: Rgb = [1, 1, 1]
     let pillColor = ''
-    const dprNow = () => Math.min(window.devicePixelRatio || 1, 2)
+    const dprNow = () => glassDpr()
     const fit = (c: HTMLCanvasElement, w: number, h: number) => {
       const dpr = dprNow()
       c.width = Math.max(1, Math.round(w * dpr))
@@ -167,22 +165,6 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
           again()
         },
       })
-    }
-    const takeLabels = () => {
-      labels.stale = labels.shown = false
-      const st = getComputedStyle(pill)
-      const accent = st.color
-      pillColor = st.backgroundColor
-      const lc = fit(labels.canvas, size.w, size.h)
-      // The tabs are read as they are laid out, not as the bar is stretched on this frame.
-      const { translate, scale } = host.style
-      host.style.translate = host.style.scale = ''
-      paintOptions(lc, null, host, accent, () => accent, () => {
-        labels.stale = true
-        again()
-      })
-      host.style.translate = translate
-      host.style.scale = scale
     }
     const again = () => {
       view.repaint = true
@@ -282,9 +264,10 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
           surface,
           edgeClear: 0,
           refraction: {
-            paint: (back, front, kept) => {
+            front: false,
+            paint: (back) => {
               if (page.stale || liveRef.current) takePage()
-              if (labels.stale) takeLabels()
+              if (!pillColor) pillColor = getComputedStyle(pill).backgroundColor
               back.translate(PAD.x, PAD.top)
               const { w, h: tall } = size
               // The page and the bar's glass are not stretched with the host: undone here, as on the bar's own canvas.
@@ -304,12 +287,6 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
                 back.fill()
                 back.globalAlpha = 1
               }
-              // The labels are bent by themselves: the lens magnifies them, and not the bar. They
-              // stay where they are while it moves: painted once a press, and not once a frame.
-              if (kept && labels.shown) return 'back'
-              labels.shown = true
-              front.translate(PAD.x, PAD.top)
-              front.drawImage(labels.canvas, 0, 0, w, tall)
             },
             refract: 0,
             magnify: 0,
@@ -342,7 +319,7 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
 
     selectRef.current = (i) => {
       if (i < 0 || motion.held || i === motion.selected) return
-      if (lost || reduced.matches || !view.visible) {
+      if (lost || (reduced.matches || document.documentElement.classList.contains('quiet')) || !view.visible) {
         motion.rest(i)
         if (now) stop()
         return
@@ -353,7 +330,6 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
         motion.layout(size)
         motion.rest(motion.selected)
       }
-      labels.stale = true
       motion.select(i)
       run()
     }
@@ -393,14 +369,14 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
     const onDown = (e: PointerEvent) => {
       // The tab is focused as the finger lifts, before the browser knows it was a finger: the ring is for the keyboard.
       host.dataset.glassPointed = ''
-      if (e.button !== 0 || finger !== -1 || lost || reduced.matches || !view.visible) return
+      if (e.button !== 0 || finger !== -1 || lost || (reduced.matches || document.documentElement.classList.contains('quiet')) || !view.visible) return
       if (!now) {
         size = measure()
         motion.layout(size)
         motion.rest(Math.max(0, chosen()))
       }
       rest = restAt()
-      page.stale = labels.stale = true
+      page.stale = true
       if (!motion.press(local(e))) return
       finger = e.pointerId
       addEventListener('pointermove', onMove)
@@ -439,7 +415,7 @@ function useTabBar(hostRef: RefObject<HTMLDivElement | null>, pillRef: RefObject
       if (host.offsetWidth === size.w && host.offsetHeight === size.h) return
       size = measure()
       motion.layout(size)
-      page.stale = labels.stale = true
+      page.stale = true
       if (!now) motion.rest(motion.selected)
     })
     ro.observe(host)
@@ -497,6 +473,7 @@ function Bar<T extends string>({ items, value, surface, lens, tint, blur, optics
       {items.map((item) => (
         <TabsTab
           key={item.value}
+          style={{zIndex: 31}}
           value={item.value}
           disabled={item.disabled}
           className={`relative flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-px rounded-full px-0.5 pt-px text-[10px] leading-3 font-semibold tracking-[.01em] outline-none focus-visible:ring-2 [[data-glass-pointed]_&]:ring-0 focus-visible:ring-[#3291FF] focus-visible:ring-inset data-disabled:cursor-default data-disabled:opacity-40 ${
@@ -527,7 +504,7 @@ export function GlassTabBar<T extends string>({ items, value, defaultValue, onVa
       {({ value: chosen }) => (
         <>
           {children}
-          <div className={`max-w-full ${className}`} style={{ width: items.length * 86 + 2 * ROW_IN, ...style }}>
+          <div data-glass-skip="" className={`max-w-full ${className}`} style={{ width: items.length * 86 + 2 * ROW_IN, ...style }}>
             <Bar items={items} value={chosen} {...bar} />
           </div>
         </>

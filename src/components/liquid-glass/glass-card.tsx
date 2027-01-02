@@ -15,9 +15,10 @@
 // and stays still under the pointer: a card holds content, it is not a button. Size and
 // padding are yours, with classes. COPY VERBATIM. MIT — https://github.com/bilalgursen/liquid-glass
 
-import { useMemo, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useState, useRef, useMemo, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react'
 
 import { GlassLayer, type GlassMaterial, type GlassOptics } from './glass-layer'
+import {getGlassEngine} from './engine'
 import { useGlassSurface, type GlassLook, type GlassSurface } from './glass-surface'
 
 export type GlassCardProps = {
@@ -91,10 +92,35 @@ const fallback: Record<GlassMaterial, string> = {
 
 const AMOUNT = { clear: 0, default: 0.5, tinted: 1 }
 
+const watchers = new WeakMap<Element, (active:boolean)=>void>()
+let reach: IntersectionObserver | undefined
+function useCardReach(list:boolean) {
+  const ref=useRef<HTMLDivElement>(null)
+  const [near,setNear]=useState(true)
+  useEffect(()=>{
+    const el=ref.current
+    if(!el || !list || !window.IntersectionObserver || !getGlassEngine())return
+    reach ??= new IntersectionObserver(entries=>{
+      for(const entry of entries){
+        if(entry.target.isConnected)watchers.get(entry.target)?.(entry.isIntersecting)
+      }
+    },{rootMargin:'2100px 0px'})
+    watchers.set(el,setNear)
+    reach.observe(el)
+    return ()=>{watchers.delete(el);reach?.unobserve(el)}
+  },[list])
+  return {ref,near:!list||near}
+}
+
 export function GlassCard({ children, material = 'clear', surface: ownSurface, tintAmount = 'default', tintColor, adaptive = true, tint, blur: ownBlur, live = false, optics, className = '', style, ...rest }: GlassCardProps) {
   // (A tint, a frost or optics of yours are those of `liquid`.)
   const around = useGlassSurface(ownSurface === 'clear' ? undefined : ownSurface, tint === undefined && ownBlur === undefined && !optics ? 'frosted' : 'liquid')
   const surface = ownSurface === 'clear' ? ownSurface : around
+  // These surfaces sit directly on the uniform app background. Only a
+  // swipe can pass behind a task card. Dialogs keep the full-page backdrop.
+  const local = /(^| )task-card( |$)/.test(className) ? '.swipe' :
+    /(^| )(note-card|metric|calendar-box|earlier-row|empty|sample)( |$)/.test(className) ? '[data-glass-host]' : undefined
+  const {ref,near}=useCardReach(/(^| )(task-card|note-card|earlier-row)( |$)/.test(className))
   const made: GlassLook = { amount: typeof tintAmount === 'number' ? tintAmount : AMOUNT[tintAmount], color: tintColor, adaptive }
   const blur = ownBlur ?? BLUR
   // Rounded unless you bring your own corners: any `rounded-*` class replaces the default
@@ -124,9 +150,9 @@ export function GlassCard({ children, material = 'clear', surface: ownSurface, t
     [optics, tint],
   )
   return (
-    <div data-glass-host="" className={`${corners} ${fallback[material]} ${className}`} style={{ ...look, ...style }} {...rest}>
+    <div ref={ref} data-glass-host="" className={`${corners} ${fallback[material]} ${className}`} style={{ ...look, ...style }} {...rest}>
       {/* The glass layer must be the host's first child. */}
-      <GlassLayer material={material} surface={surface} darkSurface={surface === 'hybrid' ? 'liquid' : undefined} look={made} tint={tint ?? TINT} blur={blur} live={live} swell={false} optics={glass} />
+      {near && <GlassLayer backdrop={local} material={material} surface={surface} darkSurface={surface === 'hybrid' ? 'liquid' : undefined} look={made} tint={tint ?? TINT} blur={blur} live={live} swell={false} optics={glass} />}
       {/* The drop shadow, under the glass: an outer box-shadow never paints inside its own box. (The `frosted` and `clear` faces cast their own; a `hybrid` card has that face on a light page only, and is the kit's own card on a dark one.) */}
       {((surface !== 'frosted' && surface !== 'clear') || material !== 'clear') && (
         <span
@@ -141,4 +167,3 @@ export function GlassCard({ children, material = 'clear', surface: ownSurface, t
 }
 
 export default GlassCard
-

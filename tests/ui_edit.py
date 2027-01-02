@@ -1,0 +1,98 @@
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+import os
+pw=sync_playwright().start()
+b=pw.chromium.launch(executable_path=os.getenv('CHROME'),args=['--disable-webgl','--no-sandbox'])
+p=b.new_page(viewport=dict(width=360,height=740),is_mobile=True,has_touch=True,timezone_id='Asia/Kolkata')
+p.set_default_timeout(14000)
+errors=[]
+p.on("pageerror",lambda e:errors.append(str(e)))
+p.goto(Path('dist/'+'index'+'.html').resolve().as_uri())
+def click(s):p.locator(s).first.tap()
+def tab(s):p.get_by_role("tab",name=s,exact=True).tap()
+def btn(s):p.get_by_role("button",name=s,exact=True).first.tap()
+def read():return p.locator("body").inner_text()
+def state():return p.evaluate("JSON.parse(localStorage['tymline.v1'])")
+def add(t):
+ click('.fab')
+ click('.add-choices button:has-text("'+t+'")')
+def submit():
+ click('.planner-pane .primary')
+ p.locator('.planner-pane').wait_for(state='detached')
+p.wait_for_timeout(350)
+def check(label):
+ assert not errors,errors
+ assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),label
+ print(label,'ok',flush=True)
+def shot(name):
+ p.wait_for_timeout(360)
+ if os.getenv('SHOTS'):p.screenshot(path=os.getenv('SHOTS')+'/'+name+'.png')
+btn('Settings')
+sw=p.get_by_role('switch',name='Hide sample ads')
+for i in range(6):
+ sw.tap()
+ p.wait_for_timeout(120)
+ assert sw.get_attribute('aria-checked')==str(i%2==0).lower()
+ assert state()['prefs']['plus']==(i%2==0)
+shot('settings')
+btn('Close')
+check('switch')
+add('Task')
+shot('form14')
+btn('No end time')
+shot('now14')
+btn('Add end')
+click('.field-row .picker-field:last-child .picker-value')
+click('.picker-body .primary')
+p.get_by_label('Task name',exact=True).fill('Study')
+submit()
+assert not state()['tasks'][-1]['openEnd']
+check('end picker')
+tab('Journal')
+click('.fab')
+p.get_by_label('Entry title').fill('Notes')
+for i,name in enumerate(['First','Second','Third']):
+ if i:btn('Add block')
+ p.locator('.block textarea').nth(i).fill(name)
+p.locator('.block textarea').last.blur()
+shot('editor')
+grips=p.locator('.block .more')
+g=grips.first.bounding_box()
+dest=grips.nth(2).bounding_box()
+p.mouse.move(g['x']+15,g['y']+15)
+p.mouse.down()
+p.wait_for_timeout(380)
+p.mouse.move(g['x']+15,dest['y']+35,steps=6)
+shot('drag')
+p.mouse.up()
+p.wait_for_timeout(250)
+def blocks():return [b['text'] for b in state()['notes'][0]['blocks']]
+assert blocks()==['Second','Third','First'],blocks()
+touch=p.context.new_cdp_session(p)
+def finger(action,y):
+ touch.send('Input.dispatchTouchEvent',dict(type=action,touchPoints=[] if action=='touchEnd' else [dict(x=g['x']+16,y=y)]))
+finger('touchStart',dest['y']+19)
+p.wait_for_timeout(400)
+finger('touchMove',g['y']+12)
+p.wait_for_timeout(150)
+finger('touchEnd',0)
+p.wait_for_timeout(200)
+assert blocks()==['First','Second','Third'],blocks()
+grips.first.tap()
+btn('Down')
+grips.nth(1).tap()
+btn('Down')
+grips.nth(1).tap()
+shot('options')
+btn('Delete block')
+assert blocks()==['Second','First']
+btn('Undo')
+assert blocks()==['Second','Third','First']
+grips.nth(1).tap()
+btn('Add above')
+p.locator('.block textarea').nth(1).fill('Extra')
+btn('Done')
+p.reload()
+assert blocks()==['Second','Extra','Third','First']
+check('drag delete undo insert reload')
+b.close()
